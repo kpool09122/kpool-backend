@@ -48,6 +48,15 @@ final readonly class FilterExpression
         return new self(['andGroup' => ['expressions' => array_map(static fn (self $filter): array => $filter->toArray(), $filters)]]);
     }
 
+    public static function any(self ...$filters): self
+    {
+        if ($filters === []) {
+            throw new InvalidArgumentException('An OR group requires filters.');
+        }
+
+        return new self(['orGroup' => ['expressions' => array_map(static fn (self $filter): array => $filter->toArray(), $filters)]]);
+    }
+
     /** @return array<string, mixed> */
     public function toArray(): array
     {

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Source\Analyze\Shared\Infrastructure\Service;
 
 use Application\Http\Client\GoogleAnalyticsClient\GoogleAnalyticsClientInterface;
+use Application\Http\Client\GoogleAnalyticsClient\RunReport\AnalyticsReportRow;
 use Application\Http\Client\GoogleAnalyticsClient\RunReport\FilterExpression;
 use Application\Http\Client\GoogleAnalyticsClient\RunReport\RunReportRequest;
 use RuntimeException;
@@ -50,8 +51,7 @@ readonly class RegionalMetricsFetchService
         $metrics = $metric === 'engagement_seconds' ? [$gaMetric, 'totalUsers'] : [$gaMetric];
         $offset = 0;
         $expected = null;
-        $rows = [];
-        $seen = [];
+        $groups = [];
         for ($page = 0; $page < $maxPages; $page++) {
             $response = $this->googleAnalyticsClient->runReport(new RunReportRequest((string) $day, $metrics, $dimensions, FilterExpression::all(...$filters), $offset));
             if (! UtcDailyReportTimeZone::matches($response->params()->timeZone(), $day) || ($expected !== null && $expected !== $response->rowCount())) {
@@ -64,35 +64,24 @@ readonly class RegionalMetricsFetchService
                 $rawRegion = $observation->dimension('region');
                 $region = $country === null ? null : $this->regionNormalizer->normalize($country, $rawRegion);
                 $quality = $region === null ? [in_array($rawRegion, ['', '(not set)'], true) ? 'region_unknown' : 'region_unmapped'] : [];
-                $denominator = null;
-                if ($metric === 'engagement_seconds') {
-                    $samples = $observation->metric('totalUsers');
-                    if (! ctype_digit($samples) || strlen($samples) > 18) {
-                        throw new RuntimeException('Invalid regional engagement denominator.');
-                    }
-                    $denominator = (int) $samples;
-                }
                 $row = new RegionalMetricObservation(
                     $country->value ?? '',
                     $region !== null ? (string) $region : '',
                     $metric,
                     $observation->metric($gaMetric),
-                    $denominator,
+                    $this->denominator($observation, $metric),
                     $quality,
                     $context === 'wiki' ? (string) new WikiIdentifier($observation->dimension('customEvent:wiki_id')) : '',
                     $context === 'wiki' ? (string) new TranslationSetIdentifier($observation->dimension('customEvent:wiki_translation_set_id')) : '',
                     $context === 'wiki' ? Language::from($observation->dimension('customEvent:wiki_language'))->value : '',
                 );
                 $key = implode("\0", [$row->country, $row->region, $row->wikiIdentifier, $row->language]);
-                if (isset($seen[$key])) {
-                    throw new RuntimeException('Ambiguous or duplicate normalized regional attribution.');
-                }
-                $seen[$key] = true;
-                $rows[] = $row;
+                $groups[$key] ??= new RegionalMetricGroup($row);
+                $groups[$key]->add($row, $rawCountry, $rawRegion);
             }
             $offset += count($response->rows());
             if ($offset === $expected) {
-                return $rows;
+                return array_map(fn (RegionalMetricGroup $group): RegionalMetricObservation => $this->resolve($group, $day, $metric, $gaMetric, $metrics, $filters), array_values($groups));
             }
             if ($offset > $expected || $response->rows() === []) {
                 throw new RuntimeException('Incomplete regional report pagination.');
@@ -100,5 +89,42 @@ readonly class RegionalMetricsFetchService
         }
 
         throw new RuntimeException('Regional report page limit exceeded.');
+    }
+
+    /** @param non-empty-list<string> $metrics
+     * @param list<FilterExpression> $filters
+     */
+    private function resolve(RegionalMetricGroup $group, UtcDate $day, string $metric, string $gaMetric, array $metrics, array $filters): RegionalMetricObservation
+    {
+        if (! $group->requiresAggregation()) {
+            return $group->observation();
+        }
+        // Filter the source geographies together, without grouping by them, so GA4
+        // deduplicates users across aliases and unknown/unmapped region names.
+        $response = $this->googleAnalyticsClient->runReport(new RunReportRequest(
+            (string) $day,
+            $metrics,
+            ['date'],
+            FilterExpression::all(...[...$filters, $group->filter()]),
+        ));
+        if (! UtcDailyReportTimeZone::matches($response->params()->timeZone(), $day) || $response->rowCount() !== 1 || count($response->rows()) !== 1) {
+            throw new RuntimeException('Regional aggregation requires one complete UTC measurement.');
+        }
+        $row = $response->rows()[0];
+
+        return $group->aggregatedObservation($row->metric($gaMetric), $this->denominator($row, $metric));
+    }
+
+    private function denominator(AnalyticsReportRow $row, string $metric): ?int
+    {
+        if ($metric !== 'engagement_seconds') {
+            return null;
+        }
+        $samples = $row->metric('totalUsers');
+        if (! ctype_digit($samples) || strlen($samples) > 18) {
+            throw new RuntimeException('Invalid regional engagement denominator.');
+        }
+
+        return (int) $samples;
     }
 }
