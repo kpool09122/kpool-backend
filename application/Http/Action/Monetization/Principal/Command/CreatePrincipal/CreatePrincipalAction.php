@@ -12,6 +12,7 @@ use Application\Http\Exceptions\InternalServerErrorHttpException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 use Psr\Log\LoggerInterface;
+use Source\Monetization\Account\Application\UseCase\Command\ProvisionMonetizationAccount\ProvisionMonetizationAccountInterface;
 use Source\Monetization\Principal\Application\Exception\AccountMembershipRequiredException;
 use Source\Monetization\Principal\Application\UseCase\Command\CreatePrincipal\CreatePrincipalInput;
 use Source\Monetization\Principal\Application\UseCase\Command\CreatePrincipal\CreatePrincipalInterface;
@@ -21,8 +22,13 @@ use Throwable;
 
 readonly class CreatePrincipalAction
 {
-    public function __construct(private CreatePrincipalInterface $createPrincipal, private ActorContext $actorContext, private AccountContext $accountContext, private LoggerInterface $logger)
-    {
+    public function __construct(
+        private CreatePrincipalInterface $createPrincipal,
+        private ProvisionMonetizationAccountInterface $provisionMonetizationAccount,
+        private ActorContext $actorContext,
+        private AccountContext $accountContext,
+        private LoggerInterface $logger,
+    ) {
     }
 
     /** @throws InternalServerErrorHttpException */
@@ -32,7 +38,10 @@ readonly class CreatePrincipalAction
             try {
                 $input = new CreatePrincipalInput($this->accountContext->originalIdentityIdentifier(), $this->accountContext->principal()->accountIdentifier());
                 $output = new CreatePrincipalOutput();
-                DB::transaction(fn () => $this->createPrincipal->process($input, $output));
+                DB::transaction(function () use ($input, $output): void {
+                    $this->createPrincipal->process($input, $output);
+                    $this->provisionMonetizationAccount->ensureExists($input->accountIdentifier());
+                });
             } catch (AccountMembershipRequiredException $e) {
                 throw new ForbiddenHttpException(detail: error_message('unauthorized', $this->actorContext->language->value), previous: $e);
             } catch (PrincipalAlreadyExistsException $e) {

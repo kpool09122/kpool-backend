@@ -29,6 +29,9 @@ interface MonetizationAccountRepositoryInterface
      */
     public function findByConnectedAccountId(ConnectedAccountId $connectedAccountId): ?MonetizationAccount;
 
+    /** @return bool True if the account was created. */
+    public function createIfMissing(MonetizationAccount $monetizationAccount): bool;
+
     /**
      * @param MonetizationAccount $monetizationAccount
      * @return void

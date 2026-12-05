@@ -54,9 +54,10 @@ class ProvisionMonetizationAccountTest extends TestCase
             ->once()
             ->andReturn($expectedAccount);
 
-        $repository->shouldReceive('save')
+        $repository->shouldReceive('createIfMissing')
             ->with($expectedAccount)
-            ->once();
+            ->once()
+            ->andReturn(true);
 
         $this->app()->instance(MonetizationAccountFactoryInterface::class, $factory);
         $this->app()->instance(MonetizationAccountRepositoryInterface::class, $repository);
@@ -67,6 +68,48 @@ class ProvisionMonetizationAccountTest extends TestCase
         $this->assertSame((string) $monetizationAccountIdentifier, $result['monetizationAccountIdentifier']);
         $this->assertSame((string) $accountIdentifier, $result['accountIdentifier']);
         $this->assertEmpty($result['capabilities']);
+    }
+
+    public function testEnsureExistsCreatesAnEmptyAccount(): void
+    {
+        $accountIdentifier = new AccountIdentifier(StrTestHelper::generateUuid());
+        $account = new MonetizationAccount(
+            new MonetizationAccountIdentifier(StrTestHelper::generateUuid()),
+            $accountIdentifier,
+            [],
+            null,
+            null,
+        );
+        $factory = Mockery::mock(MonetizationAccountFactoryInterface::class);
+        $factory->shouldReceive('create')->with($accountIdentifier)->once()->andReturn($account);
+        $repository = Mockery::mock(MonetizationAccountRepositoryInterface::class);
+        $repository->shouldReceive('findByAccountIdentifier')->with($accountIdentifier)->once()->andReturn(null);
+        $repository->shouldReceive('createIfMissing')->with($account)->once()->andReturn(true);
+        $this->app()->instance(MonetizationAccountFactoryInterface::class, $factory);
+        $this->app()->instance(MonetizationAccountRepositoryInterface::class, $repository);
+
+        $this->app()->make(ProvisionMonetizationAccountInterface::class)->ensureExists($accountIdentifier);
+    }
+
+    public function testEnsureExistsPreservesAnExistingAccount(): void
+    {
+        $accountIdentifier = new AccountIdentifier(StrTestHelper::generateUuid());
+        $account = new MonetizationAccount(
+            new MonetizationAccountIdentifier(StrTestHelper::generateUuid()),
+            $accountIdentifier,
+            [],
+            null,
+            null,
+        );
+        $factory = Mockery::mock(MonetizationAccountFactoryInterface::class);
+        $factory->shouldNotReceive('create');
+        $repository = Mockery::mock(MonetizationAccountRepositoryInterface::class);
+        $repository->shouldReceive('findByAccountIdentifier')->with($accountIdentifier)->once()->andReturn($account);
+        $repository->shouldNotReceive('createIfMissing');
+        $this->app()->instance(MonetizationAccountFactoryInterface::class, $factory);
+        $this->app()->instance(MonetizationAccountRepositoryInterface::class, $repository);
+
+        $this->app()->make(ProvisionMonetizationAccountInterface::class)->ensureExists($accountIdentifier);
     }
 
     /**
@@ -95,7 +138,7 @@ class ProvisionMonetizationAccountTest extends TestCase
             ->with($accountIdentifier)
             ->once()
             ->andReturn($existingAccount);
-        $repository->shouldNotReceive('save');
+        $repository->shouldNotReceive('createIfMissing');
 
         $factory = Mockery::mock(MonetizationAccountFactoryInterface::class);
         $factory->shouldNotReceive('create');

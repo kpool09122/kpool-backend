@@ -7,6 +7,7 @@ namespace Source\Monetization\Account\Application\UseCase\Command\ProvisionMonet
 use Source\Monetization\Account\Application\Exception\MonetizationAccountAlreadyExistsException;
 use Source\Monetization\Account\Domain\Factory\MonetizationAccountFactoryInterface;
 use Source\Monetization\Account\Domain\Repository\MonetizationAccountRepositoryInterface;
+use Source\Shared\Domain\ValueObject\AccountIdentifier;
 
 readonly class ProvisionMonetizationAccount implements ProvisionMonetizationAccountInterface
 {
@@ -14,6 +15,13 @@ readonly class ProvisionMonetizationAccount implements ProvisionMonetizationAcco
         private MonetizationAccountRepositoryInterface $monetizationAccountRepository,
         private MonetizationAccountFactoryInterface $factory,
     ) {
+    }
+
+    public function ensureExists(AccountIdentifier $accountIdentifier): void
+    {
+        if ($this->monetizationAccountRepository->findByAccountIdentifier($accountIdentifier) === null) {
+            $this->monetizationAccountRepository->createIfMissing($this->factory->create($accountIdentifier));
+        }
     }
 
     /**
@@ -31,7 +39,9 @@ readonly class ProvisionMonetizationAccount implements ProvisionMonetizationAcco
         }
 
         $account = $this->factory->create($input->accountIdentifier());
-        $this->monetizationAccountRepository->save($account);
+        if (! $this->monetizationAccountRepository->createIfMissing($account)) {
+            throw new MonetizationAccountAlreadyExistsException();
+        }
 
         $output->setMonetizationAccount($account);
     }
