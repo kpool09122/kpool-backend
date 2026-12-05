@@ -13,6 +13,7 @@ use Source\Monetization\Account\Application\UseCase\Command\ProvisionMonetizatio
 use Source\Monetization\Account\Domain\Entity\MonetizationAccount;
 use Source\Monetization\Account\Domain\Factory\MonetizationAccountFactoryInterface;
 use Source\Monetization\Account\Domain\Repository\MonetizationAccountRepositoryInterface;
+use Source\Monetization\Account\Domain\ValueObject\Capability;
 use Source\Monetization\Account\Domain\ValueObject\MonetizationAccountIdentifier;
 use Source\Shared\Domain\ValueObject\AccountIdentifier;
 use Tests\Helper\StrTestHelper;
@@ -37,7 +38,7 @@ class ProvisionMonetizationAccountTest extends TestCase
         $expectedAccount = new MonetizationAccount(
             $monetizationAccountIdentifier,
             $accountIdentifier,
-            [],
+            [Capability::PURCHASE],
             null,
             null,
         );
@@ -67,7 +68,7 @@ class ProvisionMonetizationAccountTest extends TestCase
         $result = $output->toArray();
         $this->assertSame((string) $monetizationAccountIdentifier, $result['monetizationAccountIdentifier']);
         $this->assertSame((string) $accountIdentifier, $result['accountIdentifier']);
-        $this->assertEmpty($result['capabilities']);
+        $this->assertSame(['purchase'], $result['capabilities']);
     }
 
     public function testEnsureExistsCreatesAnEmptyAccount(): void

@@ -6,6 +6,7 @@ namespace Tests\Monetization\Account\Infrastructure\Factory;
 
 use Illuminate\Contracts\Container\BindingResolutionException;
 use Source\Monetization\Account\Domain\Factory\MonetizationAccountFactoryInterface;
+use Source\Monetization\Account\Domain\ValueObject\Capability;
 use Source\Shared\Application\Service\Uuid\UuidValidator;
 use Source\Shared\Domain\ValueObject\AccountIdentifier;
 use Tests\Helper\StrTestHelper;
@@ -27,7 +28,7 @@ class MonetizationAccountFactoryTest extends TestCase
 
         $this->assertTrue(UuidValidator::isValid((string) $account->monetizationAccountIdentifier()));
         $this->assertSame($accountIdentifier, $account->accountIdentifier());
-        $this->assertEmpty($account->capabilities());
+        $this->assertSame([Capability::PURCHASE], $account->capabilities());
         $this->assertNull($account->stripeCustomerId());
         $this->assertNull($account->stripeConnectedAccountId());
     }

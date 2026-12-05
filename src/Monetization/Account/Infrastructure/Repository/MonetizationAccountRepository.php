@@ -69,6 +69,16 @@ class MonetizationAccountRepository implements MonetizationAccountRepositoryInte
         return $this->toDomainEntity($eloquent);
     }
 
+    public function findByConnectedAccountIdForUpdate(ConnectedAccountId $connectedAccountId): ?MonetizationAccount
+    {
+        $eloquent = MonetizationAccountEloquent::query()
+            ->where('stripe_connected_account_id', (string) $connectedAccountId)
+            ->lockForUpdate()
+            ->first();
+
+        return $eloquent === null ? null : $this->toDomainEntity($eloquent);
+    }
+
     public function createIfMissing(MonetizationAccount $monetizationAccount): bool
     {
         return MonetizationAccountEloquent::query()->createOrFirst(
