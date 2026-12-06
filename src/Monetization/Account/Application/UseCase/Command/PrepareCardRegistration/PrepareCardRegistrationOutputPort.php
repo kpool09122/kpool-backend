@@ -8,5 +8,7 @@ use Source\Monetization\Account\Application\Service\CardRegistrationPreparation;
 
 interface PrepareCardRegistrationOutputPort
 {
+    public function markAlreadyRegistered(): void;
+
     public function setPreparation(CardRegistrationPreparation $preparation): void;
 }

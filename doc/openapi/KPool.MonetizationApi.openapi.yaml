@@ -547,9 +547,22 @@ paths:
   /payment-methods/setup-intents:
     post:
       operationId: PaymentMethodOperations_prepareCardRegistration
-      description: Prepare card registration in the effective Account using a card-only off-session Stripe SetupIntent. Requires an active reachable Principal with card_registration_prepare permission and session-bound recent authentication (401 code recent_authentication_required). Customer is resolved or created by the server; no account/customer/type/card details are accepted. Use clientSecret only with Stripe.js confirmSetup, never in logs. Raw card number/CVC goes directly to Stripe. On 503 retry; Customer creation uses a stable account idempotency key.
+      description: Compare a new unattached Stripe PaymentMethod against cards in the effective Account before creating a card-only off-session SetupIntent. Requires card_registration_prepare permission and recent authentication. Only the PaymentMethod identifier is accepted. A duplicate returns 200 without a SetupIntent. Otherwise use the returned clientSecret only with Stripe.js.
       parameters: []
       responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  registrationResult:
+                    type: string
+                    enum:
+                      - already_registered
+                required:
+                  - registrationResult
         '201':
           description: The request has succeeded and a new resource has been created as a result.
           content:
@@ -576,7 +589,19 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '409':
+          description: The request conflicts with the current state of the server.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
         '419':
+          description: Client error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '422':
           description: Client error
           content:
             application/json:
@@ -606,6 +631,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PrepareCardRegistrationRequestBody'
       security:
         - SessionCookieAuth: []
   /payment-methods/{paymentMethodIdentifier}:
@@ -1911,6 +1942,15 @@ components:
           nullable: true
           description: Reason for the latest refund.
       description: Payment snapshot returned by authorize/capture/refund commands.
+    PrepareCardRegistrationRequestBody:
+      type: object
+      required:
+        - paymentMethodIdentifier
+      properties:
+        paymentMethodIdentifier:
+          type: string
+          maxLength: 255
+          pattern: ^pm_[A-Za-z0-9]{7,}$
     PrincipalConditionClause:
       type: object
       required:

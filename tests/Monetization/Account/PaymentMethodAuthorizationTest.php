@@ -22,6 +22,7 @@ use Source\Monetization\Account\Domain\Factory\PaymentMethodArchiveFactoryInterf
 use Source\Monetization\Account\Domain\Factory\PaymentMethodFactoryInterface;
 use Source\Monetization\Account\Domain\Repository\PaymentMethodArchiveRepositoryInterface;
 use Source\Monetization\Account\Domain\Repository\PaymentMethodRepositoryInterface;
+use Source\Monetization\Account\Domain\ValueObject\ExternalPaymentMethodId;
 use Source\Monetization\Account\Domain\ValueObject\PaymentMethodIdentifier;
 use Source\Monetization\Account\Domain\ValueObject\SetupIntentIdentifier;
 use Source\Monetization\Account\Infrastructure\Query\GetPaymentMethod;
@@ -82,7 +83,7 @@ class PaymentMethodAuthorizationTest extends TestCase
         $principalId = $fixture->principalId;
         $this->expectException(UnauthorizedException::class);
         match ($operation) {
-            'setup' => (new PrepareCardRegistration($fixture->monetizationAccountRepository, $fixture->principalRepository, $fixture->principalReachability, $policyEvaluator, $fixture->stepUpAuthenticationStorageService, $fixture->cardGateway))->process(new PrepareCardRegistrationInput($accountId, $principalId), new PrepareCardRegistrationOutput()),
+            'setup' => (new PrepareCardRegistration($fixture->monetizationAccountRepository, $fixture->principalRepository, $fixture->principalReachability, $policyEvaluator, $fixture->stepUpAuthenticationStorageService, $fixture->cardGateway, $paymentMethodRepository))->process(new PrepareCardRegistrationInput($accountId, $principalId, new ExternalPaymentMethodId('pm_test12345')), new PrepareCardRegistrationOutput()),
             'register' => (new RegisterPaymentMethod($paymentMethodRepository, PaymentCardFixture::mock(PaymentMethodFactoryInterface::class), $fixture->cardGateway, $fixture->monetizationAccountRepository, $fixture->principalRepository, $fixture->principalReachability, $policyEvaluator, $fixture->stepUpAuthenticationStorageService))->process(new RegisterPaymentMethodInput($accountId, new SetupIntentIdentifier('seti_test123'), $principalId), new RegisterPaymentMethodOutput()),
             'delete' => (new DeletePaymentMethod($fixture->monetizationAccountRepository, $fixture->principalRepository, $fixture->principalReachability, $policyEvaluator, $fixture->stepUpAuthenticationStorageService, $fixture->cardGateway, $paymentMethodRepository, PaymentCardFixture::mock(PaymentMethodArchiveRepositoryInterface::class), PaymentCardFixture::mock(PaymentMethodArchiveFactoryInterface::class)))->process(new DeletePaymentMethodInput($accountId, $id, $principalId), new DeletePaymentMethodOutput()),
             'list' => (new ListPaymentMethods($fixture->monetizationAccountRepository, $fixture->principalRepository, $fixture->principalReachability, $policyEvaluator))->process(new ListPaymentMethodsInput($accountId, $principalId)),

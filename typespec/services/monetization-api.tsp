@@ -522,7 +522,6 @@ model OnboardSellerResponse {
   @body body: SellerOnboardingSummary;
 }
 
-@doc("Response returned when a payment method is registered.")
 model RegisterPaymentMethodResponse {
   @statusCode statusCode: 200;
   @body body: PaymentMethodSummary;
@@ -588,6 +587,17 @@ interface MonetizationAccountOperations {
   ): OkEmptyArrayResponse | KPool.Common.UnauthorizedProblemResponse | KPool.Common.NotFoundProblemResponse | KPool.Common.UnprocessableEntityProblemResponse | KPool.Common.InternalServerErrorProblemResponse | KPool.Common.CsrfTokenMismatchProblemResponse | KPool.Common.TooManyRequestsProblemResponse | KPool.Common.ServiceUnavailableProblemResponse;
 }
 
+model PrepareCardRegistrationRequestBody {
+  @maxLength(255)
+  @pattern("^pm_[A-Za-z0-9]{7,}$")
+  paymentMethodIdentifier: string;
+}
+
+model CardAlreadyRegisteredResponse {
+  @statusCode statusCode: 200;
+  @body body: { registrationResult: "already_registered"; };
+}
+
 model PrepareCardRegistrationResponse {
   @statusCode statusCode: 201;
   @body body: { setupIntentIdentifier: string; clientSecret: string; };
@@ -605,8 +615,8 @@ model DeletePaymentMethodResponse { @statusCode statusCode: 204; }
 @useAuth(SessionCookieAuth)
 interface PaymentMethodOperations {
   @post @route("/payment-methods/setup-intents")
-  @doc("Prepare card registration in the effective Account using a card-only off-session Stripe SetupIntent. Requires an active reachable Principal with card_registration_prepare permission and session-bound recent authentication (401 code recent_authentication_required). Customer is resolved or created by the server; no account/customer/type/card details are accepted. Use clientSecret only with Stripe.js confirmSetup, never in logs. Raw card number/CVC goes directly to Stripe. On 503 retry; Customer creation uses a stable account idempotency key.")
-  prepareCardRegistration(): PrepareCardRegistrationResponse | UnauthorizedProblemResponse | ForbiddenProblemResponse | CsrfTokenMismatchProblemResponse | TooManyRequestsProblemResponse | InternalServerErrorProblemResponse | ServiceUnavailableProblemResponse;
+  @doc("Compare a new unattached Stripe PaymentMethod against cards in the effective Account before creating a card-only off-session SetupIntent. Requires card_registration_prepare permission and recent authentication. Only the PaymentMethod identifier is accepted. A duplicate returns 200 without a SetupIntent. Otherwise use the returned clientSecret only with Stripe.js.")
+  prepareCardRegistration(@body body: PrepareCardRegistrationRequestBody): PrepareCardRegistrationResponse | CardAlreadyRegisteredResponse | UnauthorizedProblemResponse | ForbiddenProblemResponse | ConflictProblemResponse | UnprocessableEntityProblemResponse | CsrfTokenMismatchProblemResponse | TooManyRequestsProblemResponse | InternalServerErrorProblemResponse | ServiceUnavailableProblemResponse;
 
   @post @route("/payment-methods")
   @doc("Complete a successful Stripe setup. Requires payment_method_register permission and recent authentication. Stripe success, off-session usage, Customer and attached card are rechecked server-side. Non-success/foreign/detached methods return 409 code card_registration_rejected. Repeating completion for the same active card returns the same internal ID (200). First card becomes default. On 503 retry this completion; never submit PAN/CVC or clientSecret. Refresh recent authentication and retry on 401 recent_authentication_required.")

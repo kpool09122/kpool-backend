@@ -27,13 +27,15 @@ class CardRegistrationTest extends TestCase
             self::assertSame('cus_test123', $params['customer']);
             self::assertSame(['card'], $params['allowed_payment_method_types']);
             self::assertSame('off_session', $params['usage']);
+            self::assertSame('pm_test12345', $params['payment_method']);
+            self::assertSame(['registration_payment_method' => 'pm_test12345'], $params['metadata']);
 
             return true;
         })->andReturn(['{"id":"seti_test123","object":"setup_intent","client_secret":"secret_test"}', 200, []]);
         ApiRequestor::setHttpClient($httpClient);
 
         try {
-            $intent = (new StripeClient('***'))->createCardSetupIntent('cus_test123');
+            $intent = (new StripeClient('***'))->createCardSetupIntent('cus_test123', 'pm_test12345');
             self::assertSame('seti_test123', $intent->id);
             self::assertSame('secret_test', $intent->client_secret);
         } finally {

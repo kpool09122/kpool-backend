@@ -6,6 +6,7 @@ namespace Tests\Monetization\Account\Application\UseCase\Command\PrepareCardRegi
 
 use PHPUnit\Framework\TestCase;
 use Source\Monetization\Account\Application\UseCase\Command\PrepareCardRegistration\PrepareCardRegistrationInput;
+use Source\Monetization\Account\Domain\ValueObject\ExternalPaymentMethodId;
 use Source\Monetization\Principal\Domain\ValueObject\PrincipalIdentifier;
 use Source\Shared\Domain\ValueObject\AccountIdentifier;
 use Tests\Helper\StrTestHelper;
@@ -16,7 +17,9 @@ class PrepareCardRegistrationInputTest extends TestCase
     {
         $account = new AccountIdentifier(StrTestHelper::generateUuid());
         $principal = new PrincipalIdentifier(StrTestHelper::generateUuid());
-        $input = new PrepareCardRegistrationInput($account, $principal);
+        $paymentMethodId = new ExternalPaymentMethodId('pm_test12345');
+        $input = new PrepareCardRegistrationInput($account, $principal, $paymentMethodId);
+        self::assertSame($paymentMethodId, $input->externalPaymentMethodId());
         self::assertSame($account, $input->accountIdentifier());
         self::assertSame($principal, $input->operatorPrincipalIdentifier());
     }
