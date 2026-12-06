@@ -13,6 +13,8 @@ use Source\Monetization\Account\Application\UseCase\Command\RegisterPaymentMetho
 use Source\Monetization\Account\Application\UseCase\Command\RegisterPaymentMethod\RegisterPaymentMethodInterface;
 use Source\Monetization\Account\Application\UseCase\Command\SyncPayoutAccount\SyncPayoutAccount;
 use Source\Monetization\Account\Application\UseCase\Command\SyncPayoutAccount\SyncPayoutAccountInterface;
+use Source\Monetization\Account\Application\UseCase\Command\SyncReceivePayoutCapability\SyncReceivePayoutCapability;
+use Source\Monetization\Account\Application\UseCase\Command\SyncReceivePayoutCapability\SyncReceivePayoutCapabilityInterface;
 use Source\Monetization\Account\Application\UseCase\Query\GetPaymentMethod\GetPaymentMethodInterface;
 use Source\Monetization\Account\Application\UseCase\Query\ListPaymentMethods\ListPaymentMethodsInterface;
 use Source\Monetization\Account\Infrastructure\Query\GetPaymentMethod;
@@ -60,6 +62,7 @@ class UseCaseServiceProvider extends ServiceProvider
         // Account
         $this->app->singleton(RegisterPaymentMethodInterface::class, RegisterPaymentMethod::class);
         $this->app->singleton(SyncPayoutAccountInterface::class, SyncPayoutAccount::class);
+        $this->app->singleton(SyncReceivePayoutCapabilityInterface::class, SyncReceivePayoutCapability::class);
 
         // Billing
         $this->app->singleton(CreateInvoiceInterface::class, CreateInvoice::class);

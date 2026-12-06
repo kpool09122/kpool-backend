@@ -2,10 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Tests\Monetization\Account\Application\UseCase\Command;
+namespace Tests\Monetization\Account\Application\UseCase\Command\SyncReceivePayoutCapability;
 
 use PHPUnit\Framework\Attributes\DataProvider;
-use Source\Monetization\Account\Application\UseCase\Command\SyncReceivePayoutCapability;
+use Source\Monetization\Account\Application\UseCase\Command\SyncReceivePayoutCapability\SyncReceivePayoutCapability;
+use Source\Monetization\Account\Application\UseCase\Command\SyncReceivePayoutCapability\SyncReceivePayoutCapabilityInput;
+use Source\Monetization\Account\Application\UseCase\Command\SyncReceivePayoutCapability\SyncReceivePayoutCapabilityInterface;
 use Source\Monetization\Account\Domain\Entity\MonetizationAccount;
 use Source\Monetization\Account\Domain\Repository\MonetizationAccountRepositoryInterface;
 use Source\Monetization\Account\Domain\Service\ConnectGatewayInterface;
@@ -19,6 +21,11 @@ use Tests\TestCase;
 
 class SyncReceivePayoutCapabilityTest extends TestCase
 {
+    public function testResolvesUseCaseThroughContainer(): void
+    {
+        self::assertInstanceOf(SyncReceivePayoutCapability::class, $this->app()->make(SyncReceivePayoutCapabilityInterface::class));
+    }
+
     /** @return iterable<string, array{bool, ConnectAccountStatus, bool}> */
     public static function readiness(): iterable
     {
@@ -52,7 +59,7 @@ class SyncReceivePayoutCapabilityTest extends TestCase
         $gateway->expects($this->once())->method('getAccountStatus')
             ->with($connectedAccountId)->willReturn($status);
 
-        (new SyncReceivePayoutCapability($repository, $gateway))->process($connectedAccountId);
+        (new SyncReceivePayoutCapability($repository, $gateway))->process(new SyncReceivePayoutCapabilityInput($connectedAccountId));
 
         $this->assertSame($expected, $account->canReceivePayout());
         $this->assertTrue($account->canPurchase());
@@ -69,6 +76,6 @@ class SyncReceivePayoutCapabilityTest extends TestCase
         $gateway = $this->createMock(ConnectGatewayInterface::class);
         $gateway->expects($this->never())->method('getAccountStatus');
 
-        (new SyncReceivePayoutCapability($repository, $gateway))->process($connectedAccountId);
+        (new SyncReceivePayoutCapability($repository, $gateway))->process(new SyncReceivePayoutCapabilityInput($connectedAccountId));
     }
 }

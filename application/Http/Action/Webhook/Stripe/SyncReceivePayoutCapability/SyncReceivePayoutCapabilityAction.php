@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Application\Http\Action\Webhook\Stripe;
+namespace Application\Http\Action\Webhook\Stripe\SyncReceivePayoutCapability;
 
 use Application\Http\Exceptions\InternalServerErrorHttpException;
 use Illuminate\Http\JsonResponse;
@@ -10,7 +10,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Psr\Log\LoggerInterface;
-use Source\Monetization\Account\Application\UseCase\Command\SyncReceivePayoutCapability;
+use Source\Monetization\Account\Application\UseCase\Command\SyncReceivePayoutCapability\SyncReceivePayoutCapabilityInput;
+use Source\Monetization\Account\Application\UseCase\Command\SyncReceivePayoutCapability\SyncReceivePayoutCapabilityInterface;
 use Source\Monetization\Account\Domain\ValueObject\ConnectedAccountId;
 use Stripe\Exception\SignatureVerificationException;
 use Stripe\Exception\UnexpectedValueException;
@@ -18,10 +19,10 @@ use Stripe\Webhook;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
-readonly class StripeConnectAccountUpdatedAction
+readonly class SyncReceivePayoutCapabilityAction
 {
     public function __construct(
-        private SyncReceivePayoutCapability $syncReceivePayoutCapability,
+        private SyncReceivePayoutCapabilityInterface $syncReceivePayoutCapability,
         private LoggerInterface $logger,
     ) {
     }
@@ -45,12 +46,12 @@ readonly class StripeConnectAccountUpdatedAction
             }
 
             try {
-                $accountId = new ConnectedAccountId($event->account ?? '');
+                $input = new SyncReceivePayoutCapabilityInput(new ConnectedAccountId($event->account ?? ''));
             } catch (InvalidArgumentException) {
                 return response()->json(['status' => 'invalid_account'], Response::HTTP_BAD_REQUEST);
             }
 
-            DB::transaction(fn () => $this->syncReceivePayoutCapability->process($accountId));
+            DB::transaction(fn () => $this->syncReceivePayoutCapability->process($input));
 
             return response()->json(['status' => 'accepted']);
         } catch (Throwable $e) {

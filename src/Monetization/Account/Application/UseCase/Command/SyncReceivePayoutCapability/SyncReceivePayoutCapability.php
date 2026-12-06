@@ -2,14 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Source\Monetization\Account\Application\UseCase\Command;
+namespace Source\Monetization\Account\Application\UseCase\Command\SyncReceivePayoutCapability;
 
 use Source\Monetization\Account\Domain\Repository\MonetizationAccountRepositoryInterface;
 use Source\Monetization\Account\Domain\Service\ConnectGatewayInterface;
 use Source\Monetization\Account\Domain\ValueObject\Capability;
-use Source\Monetization\Account\Domain\ValueObject\ConnectedAccountId;
 
-readonly class SyncReceivePayoutCapability
+readonly class SyncReceivePayoutCapability implements SyncReceivePayoutCapabilityInterface
 {
     public function __construct(
         private MonetizationAccountRepositoryInterface $monetizationAccountRepository,
@@ -17,8 +16,9 @@ readonly class SyncReceivePayoutCapability
     ) {
     }
 
-    public function process(ConnectedAccountId $connectedAccountId): void
+    public function process(SyncReceivePayoutCapabilityInputPort $input): void
     {
+        $connectedAccountId = $input->connectedAccountId();
         $account = $this->monetizationAccountRepository->findByConnectedAccountIdForUpdate($connectedAccountId);
         if ($account === null) {
             return;
