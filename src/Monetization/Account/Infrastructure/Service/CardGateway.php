@@ -79,6 +79,7 @@ readonly class CardGateway implements CardGatewayInterface
             if ($e->getStripeCode() === 'resource_missing') {
                 throw new CardRegistrationRejectedException();
             }
+
             throw new CardGatewayException();
         } catch (ApiErrorException) {
             throw new CardGatewayException();

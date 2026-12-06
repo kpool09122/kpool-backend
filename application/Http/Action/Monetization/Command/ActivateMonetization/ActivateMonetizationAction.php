@@ -12,10 +12,10 @@ use Application\Http\Exceptions\InternalServerErrorHttpException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 use Psr\Log\LoggerInterface;
-use Source\Monetization\Principal\Application\Exception\AccountMembershipRequiredException;
 use Source\Monetization\Application\UseCase\Command\ActivateMonetization\ActivateMonetizationInput;
 use Source\Monetization\Application\UseCase\Command\ActivateMonetization\ActivateMonetizationInterface;
 use Source\Monetization\Application\UseCase\Command\ActivateMonetization\ActivateMonetizationOutput;
+use Source\Monetization\Principal\Application\Exception\AccountMembershipRequiredException;
 use Source\Monetization\Principal\Domain\Exception\PrincipalAlreadyExistsException;
 use Throwable;
 
