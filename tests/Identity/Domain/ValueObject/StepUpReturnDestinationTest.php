@@ -17,6 +17,7 @@ class StepUpReturnDestinationTest extends TestCase
             'EXTERNAL_CONNECTIONS' => 'external-connections',
             'AUTHORIZATION' => 'authorization',
             'PAYMENT_CARDS' => 'payment-cards',
+            'BANK_ACCOUNTS' => 'bank-accounts',
         ], array_column(StepUpReturnDestination::cases(), 'value', 'name'));
     }
 }

@@ -185,4 +185,5 @@ return [
     'invalid_account_category_change_request' => '无法提交账户类别变更申请。请检查申请状态。',
     'invalid_account_category_change_request_withdrawal' => '仅可撤回待审核的类别更改申请。',
     'account_category_change_request_not_found' => '未找到类别更改申请。',
+    'connected_account_not_linked' => '请先开始注册收款银行账户。',
 ];

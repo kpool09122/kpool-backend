@@ -53,6 +53,7 @@ class StartStepUpWithSocialTest extends TestCase
             'external connections' => [StepUpReturnDestination::EXTERNAL_CONNECTIONS, '/admin/user/external-connections'],
             'authorization' => [StepUpReturnDestination::AUTHORIZATION, '/auth/oauth/authorize?stepUp=complete'],
             'payment cards' => [StepUpReturnDestination::PAYMENT_CARDS, '/admin/monetization'],
+            'bank accounts' => [StepUpReturnDestination::BANK_ACCOUNTS, '/admin/monetization/bank-accounts'],
         ];
     }
 

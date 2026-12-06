@@ -65,7 +65,7 @@ class MonetizationAuthorizationSeederTest extends TestCase
         $restored = $roleRepository->findSystemByName(Role::OWNER);
         self::assertNotNull($restored);
         self::assertSame((string) $role->roleIdentifier(), (string) $restored->roleIdentifier());
-        self::assertCount(6, $restored->policies());
+        self::assertCount(7, $restored->policies());
         $policies = $this->app()->make(PolicyRepositoryInterface::class)->findByIds($restored->policies());
         foreach ($policies as $policy) {
             self::assertCount(1, $policy->statements());
@@ -92,6 +92,8 @@ class MonetizationAuthorizationSeederTest extends TestCase
                 self::assertSame($name === Role::OWNER, $policyEvaluator->evaluate($principal, $action, new Resource(ResourceType::PAYMENT_METHOD, $account), [$group]));
                 self::assertFalse($policyEvaluator->evaluate($principal, $action, new Resource(ResourceType::PAYMENT_METHOD, new AccountIdentifier(StrTestHelper::generateUuid())), [$group]));
             }
+            self::assertSame($name === Role::OWNER, $policyEvaluator->evaluate($principal, Action::BANK_ACCOUNT_MANAGE, new Resource(ResourceType::BANK_ACCOUNT, $account), [$group]));
+            self::assertFalse($policyEvaluator->evaluate($principal, Action::BANK_ACCOUNT_MANAGE, new Resource(ResourceType::BANK_ACCOUNT, new AccountIdentifier(StrTestHelper::generateUuid())), [$group]));
             self::assertFalse($policyEvaluator->evaluate($principal, Action::PRINCIPAL_GROUP_READ, new Resource(ResourceType::PRINCIPAL_GROUP, new AccountIdentifier(StrTestHelper::generateUuid())), [$group]));
         }
     }
