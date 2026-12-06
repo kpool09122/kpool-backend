@@ -185,4 +185,5 @@ return [
     'invalid_account_category_change_request' => 'カテゴリ変更申請を送信できません。申請状況を確認してください。',
     'invalid_account_category_change_request_withdrawal' => '審査待ちのカテゴリ変更申請のみ取り下げできます。',
     'account_category_change_request_not_found' => 'カテゴリ変更申請が見つかりません。',
+    'connected_account_not_linked' => '先に送金用銀行口座の登録を開始してください。',
 ];

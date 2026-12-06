@@ -71,83 +71,6 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/SyncPayoutAccountRequestBody'
-  /accounts/{monetizationAccountId}/onboard-seller:
-    post:
-      operationId: MonetizationAccountOperations_onboardSeller
-      description: Create a seller onboarding URL for the specified monetization account.
-      parameters:
-        - name: monetizationAccountId
-          in: path
-          required: true
-          schema:
-            $ref: '#/components/schemas/KPool.Common.Uuid'
-      responses:
-        '200':
-          description: Response returned when seller onboarding succeeds.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/SellerOnboardingSummary'
-        '401':
-          description: Access is unauthorized.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
-        '404':
-          description: The server cannot find the requested resource.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
-        '409':
-          description: The request conflicts with the current state of the server.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
-        '419':
-          description: Client error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
-        '422':
-          description: Client error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
-        '429':
-          description: Client error
-          headers:
-            Retry-After:
-              required: true
-              schema:
-                type: integer
-                format: int32
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
-        '500':
-          description: Server error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
-        '503':
-          description: Service unavailable.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/OnboardSellerRequestBody'
   /activation:
     post:
       operationId: ActivationOperations_activateMonetization
@@ -208,6 +131,155 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+      security:
+        - SessionCookieAuth: []
+  /bank-accounts/management-links:
+    post:
+      operationId: BankAccountLinkOperations_createBankAccountManagementLink
+      description: Issue a fresh single-use Express Dashboard Login Link for the connected Account bound to the session's effective Monetization Account. Same fresh authorization and session-bound recent authentication as onboarding, including reissuance after expiry/use. No target ID, redirect URL, or bank data is accepted. Returns 403 for denied access, 401 recent_authentication_required before Stripe for invalid step-up, and 409 if no connected Account exists. Navigate to payout bank settings inside Stripe; available change/delete operations depend on Stripe's Japanese Account conditions. Link is not stored or logged.
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          headers:
+            cache-control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  managementUrl:
+                    type: string
+                required:
+                  - managementUrl
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '403':
+          description: Access is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '409':
+          description: The request conflicts with the current state of the server.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '419':
+          description: Client error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '429':
+          description: Client error
+          headers:
+            Retry-After:
+              required: true
+              schema:
+                type: integer
+                format: int32
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '503':
+          description: Service unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+      security:
+        - SessionCookieAuth: []
+  /bank-accounts/onboarding-links:
+    post:
+      operationId: BankAccountLinkOperations_onboardSeller
+      description: Start or resume Express onboarding for the session's effective Monetization Account. Requires active reachable Principal, bank_account_manage permission (Owner by default), and recent authentication within 10 minutes in the same login session. Unauthorized permission/access returns 403, missing/expired recent authentication returns 401 with code recent_authentication_required; neither calls Stripe. Every issuance rechecks authorization. Target Account and connected Account IDs cannot be selected by the caller. Return and refresh URLs are server-managed FRONTEND_URL + /admin/monetization/bank-accounts; refresh returns to that screen to request another link with the same checks, never automatically reissues via GET. Links are not cached or logged. Stripe handles authentication and bank modification/deletion after navigation.
+      parameters: []
+      responses:
+        '200':
+          description: Response returned when seller onboarding succeeds.
+          headers:
+            cache-control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SellerOnboardingSummary'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '403':
+          description: Access is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '419':
+          description: Client error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '422':
+          description: Client error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '429':
+          description: Client error
+          headers:
+            Retry-After:
+              required: true
+              schema:
+                type: integer
+                format: int32
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '503':
+          description: Service unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OnboardSellerRequestBody'
       security:
         - SessionCookieAuth: []
   /invoices:
@@ -1664,8 +1736,6 @@ components:
       required:
         - email
         - countryCode
-        - refreshUrl
-        - returnUrl
       properties:
         email:
           type: string
@@ -1674,12 +1744,6 @@ components:
           allOf:
             - $ref: '#/components/schemas/SellerOnboardingCountryCode'
           description: Country code used for Stripe onboarding.
-        refreshUrl:
-          type: string
-          description: Refresh URL returned to Stripe Connect.
-        returnUrl:
-          type: string
-          description: Return URL returned to Stripe Connect.
       description: Request body for onboarding a seller.
     PaidAmountRequestItem:
       type: object
@@ -1966,6 +2030,10 @@ components:
               - principal_group_read
               - principal_group_manage
               - payment_method_register
+              - card_registration_prepare
+              - payment_method_read
+              - payment_method_delete
+              - bank_account_manage
         resourceTypes:
           type: array
           items:
@@ -1973,6 +2041,7 @@ components:
             enum:
               - principal_group
               - payment_method
+              - bank_account
         condition:
           type: object
           properties:
@@ -2100,10 +2169,11 @@ components:
       description: Country codes accepted by seller onboarding.
     SellerOnboardingSummary:
       type: object
+      required:
+        - onboardingUrl
       properties:
         onboardingUrl:
           type: string
-          nullable: true
           description: Stripe onboarding URL.
       description: Seller onboarding URL payload.
     SettleRevenueRequestBody:

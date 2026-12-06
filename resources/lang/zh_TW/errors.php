@@ -185,4 +185,5 @@ return [
     'invalid_account_category_change_request' => '無法提交帳戶類別變更申請。請確認申請狀態。',
     'invalid_account_category_change_request_withdrawal' => '僅可撤回待審核的類別變更申請。',
     'account_category_change_request_not_found' => '找不到類別變更申請。',
+    'connected_account_not_linked' => '請先開始註冊收款銀行帳戶。',
 ];

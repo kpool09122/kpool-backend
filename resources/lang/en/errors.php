@@ -185,4 +185,5 @@ return [
     'invalid_account_category_change_request' => 'The account category change request cannot be submitted. Please check your request status.',
     'invalid_account_category_change_request_withdrawal' => 'Only pending category change requests can be withdrawn.',
     'account_category_change_request_not_found' => 'The category change request was not found.',
+    'connected_account_not_linked' => 'Start payout bank account registration first.',
 ];

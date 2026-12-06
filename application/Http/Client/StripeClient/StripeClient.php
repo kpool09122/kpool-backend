@@ -218,6 +218,12 @@ class StripeClient
         return $this->client()->paymentMethods->detach($paymentMethodId);
     }
 
+    /** @throws ApiErrorException */
+    public function createLoginLink(string $accountId): string
+    {
+        return $this->client()->accounts->createLoginLink($accountId)->url;
+    }
+
     private function client(): BaseStripeClient
     {
         if ($this->client === null) {

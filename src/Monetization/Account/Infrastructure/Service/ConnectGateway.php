@@ -13,6 +13,7 @@ use Source\Monetization\Account\Domain\Service\ConnectGatewayInterface;
 use Source\Monetization\Account\Domain\ValueObject\ConnectAccountStatus;
 use Source\Monetization\Account\Domain\ValueObject\ConnectedAccountId;
 use Source\Monetization\Account\Infrastructure\Exception\StripeConnectException;
+use Source\Shared\Domain\Support\TypedValue;
 use Source\Shared\Domain\ValueObject\CountryCode;
 use Source\Shared\Domain\ValueObject\Email;
 use Stripe\Exception\ApiErrorException;
@@ -64,36 +65,39 @@ readonly class ConnectGateway implements ConnectGatewayInterface
      * @throws StripeConnectException
      */
     public function createAccountLink(
-        ConnectedAccountId $accountId,
-        string             $refreshUrl,
-        string             $returnUrl
+        ConnectedAccountId $accountId
     ): string {
         try {
+            $bankAccountUrl = rtrim(TypedValue::string(config('app.frontend_url')), '/') . '/admin/monetization/bank-accounts';
             $request = new CreateAccountLinkRequest(
                 accountId: (string) $accountId,
-                refreshUrl: $refreshUrl,
-                returnUrl: $returnUrl,
+                refreshUrl: $bankAccountUrl,
+                returnUrl: $bankAccountUrl,
             );
 
             $response = $this->stripeClient->createAccountLink($request);
 
             $this->logger->info('Stripe Account Link created', [
                 'account_id' => (string) $accountId,
-                'url' => $response->url(),
             ]);
 
             return $response->url();
         } catch (ApiErrorException $e) {
-            $this->logger->error('Failed to create Stripe Account Link', [
-                'account_id' => (string) $accountId,
-                'error' => $e->getMessage(),
-                'code' => $e->getError()?->code,
-            ]);
+            $this->logger->error('Failed to create Stripe Account Link');
 
-            throw new StripeConnectException(
-                sprintf('Failed to create account link: %s', $e->getMessage()),
-                $e
-            );
+            throw new StripeConnectException('Failed to create account link.', $e);
+        }
+    }
+
+    /** @throws StripeConnectException */
+    public function createLoginLink(ConnectedAccountId $accountId): string
+    {
+        try {
+            return $this->stripeClient->createLoginLink((string) $accountId);
+        } catch (ApiErrorException $e) {
+            $this->logger->error('Failed to create Stripe Login Link');
+
+            throw new StripeConnectException('Failed to create login link.', $e);
         }
     }
 
