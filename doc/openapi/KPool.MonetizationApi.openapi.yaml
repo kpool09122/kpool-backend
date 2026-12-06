@@ -4,72 +4,6 @@ info:
   version: 0.0.0
 tags: []
 paths:
-  /accounts:
-    post:
-      operationId: MonetizationAccountOperations_provisionMonetizationAccount
-      description: Provision a monetization account for an existing account.
-      parameters: []
-      responses:
-        '201':
-          description: Response returned when a monetization account is provisioned.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/MonetizationAccountSummary'
-        '401':
-          description: Access is unauthorized.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
-        '409':
-          description: The request conflicts with the current state of the server.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
-        '419':
-          description: Client error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
-        '422':
-          description: Client error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
-        '429':
-          description: Client error
-          headers:
-            Retry-After:
-              required: true
-              schema:
-                type: integer
-                format: int32
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
-        '500':
-          description: Server error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
-        '503':
-          description: Service unavailable.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ProvisionMonetizationAccountRequestBody'
   /accounts/sync-payout-account:
     post:
       operationId: MonetizationAccountOperations_syncPayoutAccount
@@ -214,6 +148,68 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/OnboardSellerRequestBody'
+  /activation:
+    post:
+      operationId: ActivationOperations_activateMonetization
+      description: Explicitly enable Monetization for the original authenticated identity and current effective Account. No identity or account input is accepted. Requires active direct membership. Creates an account-level monetization record with purchase capability when one does not exist. All members join Default with General; Account Owners also join Owners with Owner. Duplicate enrollment returns 409 without restoring status or permissions. Does not enable payment, billing or settlement APIs.
+      parameters: []
+      responses:
+        '201':
+          description: The request has succeeded and a new resource has been created as a result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrincipalSummary'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '403':
+          description: Access is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '409':
+          description: The request conflicts with the current state of the server.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '419':
+          description: Client error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '429':
+          description: Client error
+          headers:
+            Retry-After:
+              required: true
+              schema:
+                type: integer
+                format: int32
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '503':
+          description: Service unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+      security:
+        - SessionCookieAuth: []
   /invoices:
     post:
       operationId: MonetizationBillingOperations_createInvoice
@@ -490,7 +486,7 @@ paths:
         - SessionCookieAuth: []
     get:
       operationId: PaymentMethodOperations_listPaymentMethods
-      description: 'List only current cards for the effective Account, ordered by internal ID. Requires an active reachable Principal with payment_method_read permission. Empty registration is paymentMethods: []. Archive rows are excluded. No recent authentication is required to list.'
+      description: 'List only current cards for the effective Account, ordered by internal ID. Requires an active reachable Principal with payment_method_read permission. Empty registration is paymentMethods: []. Archive rows are excluded. Requires session-bound recent authentication (401 code recent_authentication_required).'
       parameters: []
       responses:
         '200':
@@ -1207,68 +1203,6 @@ paths:
                 $ref: '#/components/schemas/KPool.Common.ProblemDetails'
       security:
         - SessionCookieAuth: []
-  /principals:
-    post:
-      operationId: PrincipalOperations_createPrincipal
-      description: Explicitly enable Monetization for the original authenticated identity and current effective Account. No identity or account input is accepted. Requires active direct membership. All members join Default with General; Account Owners also join Owners with Owner. Duplicate enrollment returns 409 without restoring status or permissions. Does not enable payment, billing or settlement APIs.
-      parameters: []
-      responses:
-        '201':
-          description: The request has succeeded and a new resource has been created as a result.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/PrincipalSummary'
-        '401':
-          description: Access is unauthorized.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
-        '403':
-          description: Access is forbidden.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
-        '409':
-          description: The request conflicts with the current state of the server.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
-        '419':
-          description: Client error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
-        '429':
-          description: Client error
-          headers:
-            Retry-After:
-              required: true
-              schema:
-                type: integer
-                format: int32
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
-        '500':
-          description: Server error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
-        '503':
-          description: Service unavailable.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
-      security:
-        - SessionCookieAuth: []
   /settlements/settle-revenue:
     post:
       operationId: MonetizationSettlementOperations_settleRevenue
@@ -1718,35 +1652,6 @@ components:
       type: string
       format: uuid
       description: UUID identifier.
-    MonetizationAccountSummary:
-      type: object
-      required:
-        - monetizationAccountIdentifier
-        - accountIdentifier
-        - capabilities
-      properties:
-        monetizationAccountIdentifier:
-          allOf:
-            - $ref: '#/components/schemas/KPool.Common.Uuid'
-          description: Monetization account identifier.
-        accountIdentifier:
-          allOf:
-            - $ref: '#/components/schemas/KPool.Common.Uuid'
-          description: Owning account identifier.
-        capabilities:
-          type: array
-          items:
-            $ref: '#/components/schemas/MonetizationCapability'
-          description: Granted capabilities.
-        stripeCustomerId:
-          type: string
-          nullable: true
-          description: Stripe customer identifier, when available.
-        stripeConnectedAccountId:
-          type: string
-          nullable: true
-          description: Stripe connected account identifier, when available.
-      description: Monetization account snapshot returned after provisioning.
     MonetizationCapability:
       type: string
       enum:
@@ -2147,16 +2052,6 @@ components:
         identityIdentifier:
           $ref: '#/components/schemas/KPool.Common.Uuid'
       description: Authorization principal created for the original authenticated identity in the effective Account. This is not a billing account or a payment capability.
-    ProvisionMonetizationAccountRequestBody:
-      type: object
-      required:
-        - accountId
-      properties:
-        accountId:
-          allOf:
-            - $ref: '#/components/schemas/KPool.Common.Uuid'
-          description: Account identifier to provision.
-      description: Request body for provisioning a monetization account.
     RecordPaymentRequestBody:
       type: object
       required:

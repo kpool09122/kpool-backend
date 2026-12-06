@@ -11,7 +11,7 @@ model PrincipalSummary {
   identityIdentifier: Uuid;
 }
 
-model CreatePrincipalResponse {
+model ActivateMonetizationResponse {
   @statusCode statusCode: 201;
   @body body: PrincipalSummary;
 }
@@ -51,13 +51,15 @@ model GetCurrentPrincipalResponse {
   @body body: PrincipalSnapshot;
 }
 
-interface PrincipalOperations {
-  @route("/principals")
+interface ActivationOperations {
+  @route("/activation")
   @useAuth(SessionCookieAuth)
   @post
-  @doc("Explicitly enable Monetization for the original authenticated identity and current effective Account. No identity or account input is accepted. Requires active direct membership. All members join Default with General; Account Owners also join Owners with Owner. Duplicate enrollment returns 409 without restoring status or permissions. Does not enable payment, billing or settlement APIs.")
-  createPrincipal(): CreatePrincipalResponse | UnauthorizedProblemResponse | ForbiddenProblemResponse | ConflictProblemResponse | CsrfTokenMismatchProblemResponse | TooManyRequestsProblemResponse | InternalServerErrorProblemResponse | ServiceUnavailableProblemResponse;
+  @doc("Explicitly enable Monetization for the original authenticated identity and current effective Account. No identity or account input is accepted. Requires active direct membership. Creates an account-level monetization record with purchase capability when one does not exist. All members join Default with General; Account Owners also join Owners with Owner. Duplicate enrollment returns 409 without restoring status or permissions. Does not enable payment, billing or settlement APIs.")
+  activateMonetization(): ActivateMonetizationResponse | UnauthorizedProblemResponse | ForbiddenProblemResponse | ConflictProblemResponse | CsrfTokenMismatchProblemResponse | TooManyRequestsProblemResponse | InternalServerErrorProblemResponse | ServiceUnavailableProblemResponse;
+}
 
+interface PrincipalOperations {
   @route("/principal/me")
   @useAuth(SessionCookieAuth)
   @get
@@ -199,20 +201,6 @@ enum TransferStatus {
 }
 
 alias EmptyJsonArray = unknown[];
-
-@doc("Monetization account snapshot returned after provisioning.")
-model MonetizationAccountSummary {
-  @doc("Monetization account identifier.")
-  monetizationAccountIdentifier: Uuid;
-  @doc("Owning account identifier.")
-  accountIdentifier: Uuid;
-  @doc("Granted capabilities.")
-  capabilities: MonetizationCapability[];
-  @doc("Stripe customer identifier, when available.")
-  stripeCustomerId?: string | null;
-  @doc("Stripe connected account identifier, when available.")
-  stripeConnectedAccountId?: string | null;
-}
 
 @doc("Seller onboarding URL payload.")
 model SellerOnboardingSummary {
@@ -378,12 +366,6 @@ model PaidAmountRequestItem {
   currency: CurrencyCode;
 }
 
-@doc("Request body for provisioning a monetization account.")
-model ProvisionMonetizationAccountRequestBody {
-  @doc("Account identifier to provision.")
-  accountId: Uuid;
-}
-
 @doc("Request body for onboarding a seller.")
 model OnboardSellerRequestBody {
   @doc("Seller email address.")
@@ -510,18 +492,13 @@ model SettleRevenueRequestBody {
   periodEnd: DateString;
 }
 
-@doc("Response returned when a monetization account is provisioned.")
-model ProvisionMonetizationAccountResponse {
-  @statusCode statusCode: 201;
-  @body body: MonetizationAccountSummary;
-}
-
 @doc("Response returned when seller onboarding succeeds.")
 model OnboardSellerResponse {
   @statusCode statusCode: 200;
   @body body: SellerOnboardingSummary;
 }
 
+@doc("Response returned when a payment method is registered.")
 model RegisterPaymentMethodResponse {
   @statusCode statusCode: 200;
   @body body: PaymentMethodSummary;
@@ -565,12 +542,6 @@ model SettleRevenueResponse {
 
 @route("/accounts")
 interface MonetizationAccountOperations {
-  @post
-  @doc("Provision a monetization account for an existing account.")
-  provisionMonetizationAccount(
-    @body body: ProvisionMonetizationAccountRequestBody,
-  ): ProvisionMonetizationAccountResponse | KPool.Common.UnauthorizedProblemResponse | KPool.Common.ConflictProblemResponse | KPool.Common.UnprocessableEntityProblemResponse | KPool.Common.InternalServerErrorProblemResponse | KPool.Common.CsrfTokenMismatchProblemResponse | KPool.Common.TooManyRequestsProblemResponse | KPool.Common.ServiceUnavailableProblemResponse;
-
   @post
   @route("/{monetizationAccountId}/onboard-seller")
   @doc("Create a seller onboarding URL for the specified monetization account.")
@@ -623,7 +594,7 @@ interface PaymentMethodOperations {
   registerPaymentMethod(@body body: RegisterPaymentMethodRequestBody): RegisterPaymentMethodResponse | UnauthorizedProblemResponse | ForbiddenProblemResponse | ConflictProblemResponse | UnprocessableEntityProblemResponse | CsrfTokenMismatchProblemResponse | TooManyRequestsProblemResponse | InternalServerErrorProblemResponse | ServiceUnavailableProblemResponse;
 
   @get @route("/payment-methods")
-  @doc("List only current cards for the effective Account, ordered by internal ID. Requires an active reachable Principal with payment_method_read permission. Empty registration is paymentMethods: []. Archive rows are excluded. No recent authentication is required to list.")
+  @doc("List only current cards for the effective Account, ordered by internal ID. Requires an active reachable Principal with payment_method_read permission. Empty registration is paymentMethods: []. Archive rows are excluded. Requires session-bound recent authentication (401 code recent_authentication_required).")
   listPaymentMethods(): ListPaymentMethodsResponse | UnauthorizedProblemResponse | ForbiddenProblemResponse | TooManyRequestsProblemResponse | InternalServerErrorProblemResponse | ServiceUnavailableProblemResponse;
 
   @get @route("/payment-methods/{paymentMethodIdentifier}")
