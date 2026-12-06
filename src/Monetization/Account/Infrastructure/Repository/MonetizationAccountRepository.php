@@ -69,48 +69,71 @@ class MonetizationAccountRepository implements MonetizationAccountRepositoryInte
         return $this->toDomainEntity($eloquent);
     }
 
+    public function findByConnectedAccountIdForUpdate(ConnectedAccountId $connectedAccountId): ?MonetizationAccount
+    {
+        $eloquent = MonetizationAccountEloquent::query()
+            ->where('stripe_connected_account_id', (string) $connectedAccountId)
+            ->lockForUpdate()
+            ->first();
+
+        return $eloquent === null ? null : $this->toDomainEntity($eloquent);
+    }
+
+    public function createIfMissing(MonetizationAccount $monetizationAccount): bool
+    {
+        return MonetizationAccountEloquent::query()->createOrFirst(
+            ['account_id' => (string) $monetizationAccount->accountIdentifier()],
+            ['id' => (string) $monetizationAccount->monetizationAccountIdentifier(), ...$this->attributes($monetizationAccount)],
+        )->wasRecentlyCreated;
+    }
+
     public function save(MonetizationAccount $monetizationAccount): void
+    {
+        MonetizationAccountEloquent::query()->updateOrCreate(
+            ['id' => (string) $monetizationAccount->monetizationAccountIdentifier()],
+            ['account_id' => (string) $monetizationAccount->accountIdentifier(), ...$this->attributes($monetizationAccount)],
+        );
+    }
+
+    /** @return array<string, mixed> */
+    private function attributes(MonetizationAccount $monetizationAccount): array
     {
         $billingAddress = $monetizationAccount->billingAddress();
         $billingContact = $monetizationAccount->billingContact();
         $taxInfo = $monetizationAccount->taxInfo();
 
-        MonetizationAccountEloquent::query()->updateOrCreate(
-            ['id' => (string) $monetizationAccount->monetizationAccountIdentifier()],
-            [
-                'account_id' => (string) $monetizationAccount->accountIdentifier(),
-                'capabilities' => json_encode(array_map(
-                    static fn (Capability $c) => $c->value,
-                    $monetizationAccount->capabilities()
-                ), JSON_THROW_ON_ERROR),
-                'stripe_customer_id' => $monetizationAccount->stripeCustomerId() !== null
-                    ? (string) $monetizationAccount->stripeCustomerId()
-                    : null,
-                'stripe_connected_account_id' => $monetizationAccount->stripeConnectedAccountId() !== null
-                    ? (string) $monetizationAccount->stripeConnectedAccountId()
-                    : null,
-                'billing_address' => $billingAddress !== null ? [
-                    'country_code' => $billingAddress->countryCode()->value,
-                    'postal_code' => (string) $billingAddress->postalCode(),
-                    'state_or_province' => (string) $billingAddress->stateOrProvince(),
-                    'city' => (string) $billingAddress->city(),
-                    'address_line1' => (string) $billingAddress->addressLine1(),
-                    'address_line2' => $billingAddress->addressLine2() !== null ? (string) $billingAddress->addressLine2() : null,
-                    'address_line3' => $billingAddress->addressLine3() !== null ? (string) $billingAddress->addressLine3() : null,
-                ] : null,
-                'billing_contact' => $billingContact !== null ? [
-                    'name' => (string) $billingContact->name(),
-                    'email' => (string) $billingContact->email(),
-                    'phone' => $billingContact->phone() !== null ? (string) $billingContact->phone() : null,
-                ] : null,
-                'billing_method' => $monetizationAccount->billingMethod()?->value,
-                'tax_info' => $taxInfo !== null ? [
-                    'region' => $taxInfo->region()->value,
-                    'category' => $taxInfo->category()->value,
-                    'tax_code' => $taxInfo->taxCode(),
-                ] : null,
-            ]
-        );
+        return [
+            'capabilities' => json_encode(array_map(
+                static fn (Capability $c) => $c->value,
+                $monetizationAccount->capabilities()
+            ), JSON_THROW_ON_ERROR),
+            'stripe_customer_id' => $monetizationAccount->stripeCustomerId() !== null
+                ? (string) $monetizationAccount->stripeCustomerId()
+                : null,
+            'stripe_connected_account_id' => $monetizationAccount->stripeConnectedAccountId() !== null
+                ? (string) $monetizationAccount->stripeConnectedAccountId()
+                : null,
+            'billing_address' => $billingAddress !== null ? [
+                'country_code' => $billingAddress->countryCode()->value,
+                'postal_code' => (string) $billingAddress->postalCode(),
+                'state_or_province' => (string) $billingAddress->stateOrProvince(),
+                'city' => (string) $billingAddress->city(),
+                'address_line1' => (string) $billingAddress->addressLine1(),
+                'address_line2' => $billingAddress->addressLine2() !== null ? (string) $billingAddress->addressLine2() : null,
+                'address_line3' => $billingAddress->addressLine3() !== null ? (string) $billingAddress->addressLine3() : null,
+            ] : null,
+            'billing_contact' => $billingContact !== null ? [
+                'name' => (string) $billingContact->name(),
+                'email' => (string) $billingContact->email(),
+                'phone' => $billingContact->phone() !== null ? (string) $billingContact->phone() : null,
+            ] : null,
+            'billing_method' => $monetizationAccount->billingMethod()?->value,
+            'tax_info' => $taxInfo !== null ? [
+                'region' => $taxInfo->region()->value,
+                'category' => $taxInfo->category()->value,
+                'tax_code' => $taxInfo->taxCode(),
+            ] : null,
+        ];
     }
 
     private function toDomainEntity(MonetizationAccountEloquent $eloquent): MonetizationAccount

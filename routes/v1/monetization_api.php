@@ -7,7 +7,7 @@ use Application\Http\Action\Monetization\Account\Command\PrepareCardRegistration
 use Application\Http\Action\Monetization\Account\Command\RegisterPaymentMethod\RegisterPaymentMethodAction;
 use Application\Http\Action\Monetization\Account\Query\GetPaymentMethod\GetPaymentMethodAction;
 use Application\Http\Action\Monetization\Account\Query\ListPaymentMethods\ListPaymentMethodsAction;
-use Application\Http\Action\Monetization\Principal\Command\CreatePrincipal\CreatePrincipalAction;
+use Application\Http\Action\Monetization\Command\ActivateMonetization\ActivateMonetizationAction;
 use Application\Http\Action\Monetization\Principal\Command\UpdatePrincipalGroupMembers\UpdatePrincipalGroupMembersAction;
 use Application\Http\Action\Monetization\Principal\Query\GetCurrentPrincipal\GetCurrentPrincipalAction;
 use Application\Http\Action\Monetization\Principal\Query\ListMembers\ListMembersAction;
@@ -15,7 +15,7 @@ use Application\Http\Action\Monetization\Principal\Query\ListPrincipalGroups\Lis
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth.api', 'account.active', 'principal.active', 'resolve.actor', 'resolve.account', 'rate-limit:screen,command'])->group(function () {
-    Route::post('/principals', CreatePrincipalAction::class);
+    Route::post('/activation', ActivateMonetizationAction::class);
 });
 Route::middleware(['auth.api', 'resolve.actor', 'resolve.account', 'rate-limit:screen,query'])->group(function () {
     Route::get('/principal/me', GetCurrentPrincipalAction::class);
@@ -36,7 +36,6 @@ Route::middleware(['auth.api', 'account.active', 'principal.active', 'resolve.ac
 });
 
 // Account
-// Disabled by #605: Route::post('/accounts', ProvisionMonetizationAccountAction::class);
 // Disabled by #605: Route::post('/accounts/{monetizationAccountId}/onboard-seller', OnboardSellerAction::class);
 // Disabled by #605: Route::post('/accounts/{monetizationAccountId}/register-payment-method', RegisterPaymentMethodAction::class);
 // Disabled by #605: Route::post('/accounts/sync-payout-account', SyncPayoutAccountAction::class);

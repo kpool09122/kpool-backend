@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Source\Monetization\Principal\Application\UseCase\Command\CreatePrincipal;
+namespace Source\Monetization\Application\UseCase\Command\ActivateMonetization;
 
 use Source\Monetization\Principal\Domain\Entity\Principal;
 
-class CreatePrincipalOutput implements CreatePrincipalOutputPort
+class ActivateMonetizationOutput implements ActivateMonetizationOutputPort
 {
     private ?Principal $principal = null;
 

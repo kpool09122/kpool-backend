@@ -47,7 +47,6 @@ readonly class OnboardSeller implements OnboardSellerInterface
 
             $account->linkStripeConnectedAccount($stripeConnectedAccountId);
             $account->grantCapability(Capability::SELL);
-            $account->grantCapability(Capability::RECEIVE_PAYOUT);
 
             $this->monetizationAccountRepository->save($account);
         }

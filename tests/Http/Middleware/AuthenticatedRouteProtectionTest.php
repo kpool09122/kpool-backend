@@ -98,7 +98,7 @@ class AuthenticatedRouteProtectionTest extends TestCase
         }
         $snapshot = $this->routeFor('GET', '/api/v1/monetization/principal/me');
         self::assertSame(['api', 'session', 'auth.api', 'resolve.actor', 'resolve.account', 'rate-limit:screen,query'], $snapshot->gatherMiddleware());
-        $enrollment = $this->routeFor('POST', '/api/v1/monetization/principals');
+        $enrollment = $this->routeFor('POST', '/api/v1/monetization/activation');
         self::assertSame(['api', 'session', 'auth.api', 'account.active', 'principal.active', 'resolve.actor', 'resolve.account', 'rate-limit:screen,command'], $enrollment->gatherMiddleware());
     }
 

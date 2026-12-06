@@ -17,17 +17,24 @@ interface CardGatewayInterface
     public function createCustomer(MonetizationAccountIdentifier $accountIdentifier): PaymentCustomerId;
 
     /** @throws CardGatewayException */
-    public function prepareRegistration(PaymentCustomerId $customerId): CardRegistrationPreparation;
+    public function prepareRegistration(PaymentCustomerId $customerId, ExternalPaymentMethodId $externalPaymentMethodId): CardRegistrationPreparation;
 
     /**
      * @throws CardGatewayException
      * @throws CardRegistrationRejectedException
      */
+    public function getUnattachedCard(ExternalPaymentMethodId $externalPaymentMethodId): VerifiedCard;
+
     /**
+     * Schedules detachment after commit when a transaction is open.
+     *
      * @throws CardGatewayException
      * @throws CardRegistrationRejectedException
      */
     public function detach(PaymentCustomerId $customerId, ExternalPaymentMethodId $externalPaymentMethodId): void;
+
+    /** @throws CardGatewayException */
+    public function findAttachedCard(PaymentCustomerId $customerId, ExternalPaymentMethodId $externalPaymentMethodId): ?VerifiedCard;
 
     /**
      * @throws CardGatewayException

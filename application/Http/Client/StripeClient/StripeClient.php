@@ -189,10 +189,12 @@ class StripeClient
     }
 
     /** @throws ApiErrorException */
-    public function createCardSetupIntent(string $customerId): SetupIntent
+    public function createCardSetupIntent(string $customerId, string $paymentMethodId): SetupIntent
     {
         return $this->client()->setupIntents->create([
             'customer' => $customerId,
+            'payment_method' => $paymentMethodId,
+            'metadata' => ['registration_payment_method' => $paymentMethodId],
             'allowed_payment_method_types' => ['card'],
             'usage' => 'off_session',
         ]);
@@ -205,7 +207,7 @@ class StripeClient
     }
 
     /** @throws ApiErrorException */
-    public function retrieveAttachedPaymentMethod(string $paymentMethodId): PaymentMethod
+    public function retrievePaymentMethodObject(string $paymentMethodId): PaymentMethod
     {
         return $this->client()->paymentMethods->retrieve($paymentMethodId);
     }

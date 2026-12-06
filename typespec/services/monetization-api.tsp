@@ -11,7 +11,7 @@ model PrincipalSummary {
   identityIdentifier: Uuid;
 }
 
-model CreatePrincipalResponse {
+model ActivateMonetizationResponse {
   @statusCode statusCode: 201;
   @body body: PrincipalSummary;
 }
@@ -51,13 +51,15 @@ model GetCurrentPrincipalResponse {
   @body body: PrincipalSnapshot;
 }
 
-interface PrincipalOperations {
-  @route("/principals")
+interface ActivationOperations {
+  @route("/activation")
   @useAuth(SessionCookieAuth)
   @post
-  @doc("Explicitly enable Monetization for the original authenticated identity and current effective Account. No identity or account input is accepted. Requires active direct membership. All members join Default with General; Account Owners also join Owners with Owner. Duplicate enrollment returns 409 without restoring status or permissions. Does not enable payment, billing or settlement APIs.")
-  createPrincipal(): CreatePrincipalResponse | UnauthorizedProblemResponse | ForbiddenProblemResponse | ConflictProblemResponse | CsrfTokenMismatchProblemResponse | TooManyRequestsProblemResponse | InternalServerErrorProblemResponse | ServiceUnavailableProblemResponse;
+  @doc("Explicitly enable Monetization for the original authenticated identity and current effective Account. No identity or account input is accepted. Requires active direct membership. Creates an account-level monetization record with purchase capability when one does not exist. All members join Default with General; Account Owners also join Owners with Owner. Duplicate enrollment returns 409 without restoring status or permissions. Does not enable payment, billing or settlement APIs.")
+  activateMonetization(): ActivateMonetizationResponse | UnauthorizedProblemResponse | ForbiddenProblemResponse | ConflictProblemResponse | CsrfTokenMismatchProblemResponse | TooManyRequestsProblemResponse | InternalServerErrorProblemResponse | ServiceUnavailableProblemResponse;
+}
 
+interface PrincipalOperations {
   @route("/principal/me")
   @useAuth(SessionCookieAuth)
   @get
@@ -199,20 +201,6 @@ enum TransferStatus {
 }
 
 alias EmptyJsonArray = unknown[];
-
-@doc("Monetization account snapshot returned after provisioning.")
-model MonetizationAccountSummary {
-  @doc("Monetization account identifier.")
-  monetizationAccountIdentifier: Uuid;
-  @doc("Owning account identifier.")
-  accountIdentifier: Uuid;
-  @doc("Granted capabilities.")
-  capabilities: MonetizationCapability[];
-  @doc("Stripe customer identifier, when available.")
-  stripeCustomerId?: string | null;
-  @doc("Stripe connected account identifier, when available.")
-  stripeConnectedAccountId?: string | null;
-}
 
 @doc("Seller onboarding URL payload.")
 model SellerOnboardingSummary {
@@ -378,12 +366,6 @@ model PaidAmountRequestItem {
   currency: CurrencyCode;
 }
 
-@doc("Request body for provisioning a monetization account.")
-model ProvisionMonetizationAccountRequestBody {
-  @doc("Account identifier to provision.")
-  accountId: Uuid;
-}
-
 @doc("Request body for onboarding a seller.")
 model OnboardSellerRequestBody {
   @doc("Seller email address.")
@@ -510,12 +492,6 @@ model SettleRevenueRequestBody {
   periodEnd: DateString;
 }
 
-@doc("Response returned when a monetization account is provisioned.")
-model ProvisionMonetizationAccountResponse {
-  @statusCode statusCode: 201;
-  @body body: MonetizationAccountSummary;
-}
-
 @doc("Response returned when seller onboarding succeeds.")
 model OnboardSellerResponse {
   @statusCode statusCode: 200;
@@ -567,12 +543,6 @@ model SettleRevenueResponse {
 @route("/accounts")
 interface MonetizationAccountOperations {
   @post
-  @doc("Provision a monetization account for an existing account.")
-  provisionMonetizationAccount(
-    @body body: ProvisionMonetizationAccountRequestBody,
-  ): ProvisionMonetizationAccountResponse | KPool.Common.UnauthorizedProblemResponse | KPool.Common.ConflictProblemResponse | KPool.Common.UnprocessableEntityProblemResponse | KPool.Common.InternalServerErrorProblemResponse | KPool.Common.CsrfTokenMismatchProblemResponse | KPool.Common.TooManyRequestsProblemResponse | KPool.Common.ServiceUnavailableProblemResponse;
-
-  @post
   @route("/{monetizationAccountId}/onboard-seller")
   @doc("Create a seller onboarding URL for the specified monetization account.")
   onboardSeller(
@@ -586,6 +556,17 @@ interface MonetizationAccountOperations {
   syncPayoutAccount(
     @body body: SyncPayoutAccountRequestBody,
   ): OkEmptyArrayResponse | KPool.Common.UnauthorizedProblemResponse | KPool.Common.NotFoundProblemResponse | KPool.Common.UnprocessableEntityProblemResponse | KPool.Common.InternalServerErrorProblemResponse | KPool.Common.CsrfTokenMismatchProblemResponse | KPool.Common.TooManyRequestsProblemResponse | KPool.Common.ServiceUnavailableProblemResponse;
+}
+
+model PrepareCardRegistrationRequestBody {
+  @maxLength(255)
+  @pattern("^pm_[A-Za-z0-9]{7,}$")
+  paymentMethodIdentifier: string;
+}
+
+model CardAlreadyRegisteredResponse {
+  @statusCode statusCode: 200;
+  @body body: { registrationResult: "already_registered"; };
 }
 
 model PrepareCardRegistrationResponse {
@@ -605,15 +586,15 @@ model DeletePaymentMethodResponse { @statusCode statusCode: 204; }
 @useAuth(SessionCookieAuth)
 interface PaymentMethodOperations {
   @post @route("/payment-methods/setup-intents")
-  @doc("Prepare card registration in the effective Account using a card-only off-session Stripe SetupIntent. Requires an active reachable Principal with card_registration_prepare permission and session-bound recent authentication (401 code recent_authentication_required). Customer is resolved or created by the server; no account/customer/type/card details are accepted. Use clientSecret only with Stripe.js confirmSetup, never in logs. Raw card number/CVC goes directly to Stripe. On 503 retry; Customer creation uses a stable account idempotency key.")
-  prepareCardRegistration(): PrepareCardRegistrationResponse | UnauthorizedProblemResponse | ForbiddenProblemResponse | CsrfTokenMismatchProblemResponse | TooManyRequestsProblemResponse | InternalServerErrorProblemResponse | ServiceUnavailableProblemResponse;
+  @doc("Compare a new unattached Stripe PaymentMethod against cards in the effective Account before creating a card-only off-session SetupIntent. Requires card_registration_prepare permission and recent authentication. Only the PaymentMethod identifier is accepted. A duplicate returns 200 without a SetupIntent. Otherwise use the returned clientSecret only with Stripe.js.")
+  prepareCardRegistration(@body body: PrepareCardRegistrationRequestBody): PrepareCardRegistrationResponse | CardAlreadyRegisteredResponse | UnauthorizedProblemResponse | ForbiddenProblemResponse | ConflictProblemResponse | UnprocessableEntityProblemResponse | CsrfTokenMismatchProblemResponse | TooManyRequestsProblemResponse | InternalServerErrorProblemResponse | ServiceUnavailableProblemResponse;
 
   @post @route("/payment-methods")
   @doc("Complete a successful Stripe setup. Requires payment_method_register permission and recent authentication. Stripe success, off-session usage, Customer and attached card are rechecked server-side. Non-success/foreign/detached methods return 409 code card_registration_rejected. Repeating completion for the same active card returns the same internal ID (200). First card becomes default. On 503 retry this completion; never submit PAN/CVC or clientSecret. Refresh recent authentication and retry on 401 recent_authentication_required.")
   registerPaymentMethod(@body body: RegisterPaymentMethodRequestBody): RegisterPaymentMethodResponse | UnauthorizedProblemResponse | ForbiddenProblemResponse | ConflictProblemResponse | UnprocessableEntityProblemResponse | CsrfTokenMismatchProblemResponse | TooManyRequestsProblemResponse | InternalServerErrorProblemResponse | ServiceUnavailableProblemResponse;
 
   @get @route("/payment-methods")
-  @doc("List only current cards for the effective Account, ordered by internal ID. Requires an active reachable Principal with payment_method_read permission. Empty registration is paymentMethods: []. Archive rows are excluded. No recent authentication is required to list.")
+  @doc("List only current cards for the effective Account, ordered by internal ID. Requires an active reachable Principal with payment_method_read permission. Empty registration is paymentMethods: []. Archive rows are excluded. Requires session-bound recent authentication (401 code recent_authentication_required).")
   listPaymentMethods(): ListPaymentMethodsResponse | UnauthorizedProblemResponse | ForbiddenProblemResponse | TooManyRequestsProblemResponse | InternalServerErrorProblemResponse | ServiceUnavailableProblemResponse;
 
   @get @route("/payment-methods/{paymentMethodIdentifier}")

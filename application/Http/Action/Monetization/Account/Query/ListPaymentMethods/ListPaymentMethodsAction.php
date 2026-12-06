@@ -9,8 +9,10 @@ use Application\Http\Context\ActorContext;
 use Application\Http\Context\MonetizationContext;
 use Application\Http\Exceptions\ForbiddenHttpException;
 use Application\Http\Exceptions\InternalServerErrorHttpException;
+use Application\Http\Exceptions\UnauthorizedHttpException;
 use Illuminate\Http\JsonResponse;
 use Psr\Log\LoggerInterface;
+use Source\Identity\Domain\Exception\StepUpAuthenticationRequiredException;
 use Source\Monetization\Account\Application\UseCase\Query\ListPaymentMethods\ListPaymentMethodsInput;
 use Source\Monetization\Account\Application\UseCase\Query\ListPaymentMethods\ListPaymentMethodsInterface;
 use Source\Monetization\Account\Application\UseCase\Query\PaymentMethodReadModel;
@@ -38,8 +40,14 @@ readonly class ListPaymentMethodsAction
                 $result = $this->listPaymentMethods->process($input);
             } catch (UnauthorizedException $e) {
                 throw new ForbiddenHttpException(detail: error_message('unauthorized', $this->actorContext->language->value), previous: $e);
+            } catch (StepUpAuthenticationRequiredException $e) {
+                throw new UnauthorizedHttpException(
+                    detail: error_message('recent_authentication_required', $this->actorContext->language->value),
+                    extensions: ['code' => 'recent_authentication_required'],
+                    previous: $e,
+                );
             }
-        } catch (ForbiddenHttpException $e) {
+        } catch (ForbiddenHttpException|UnauthorizedHttpException $e) {
             $this->logger->error((string) $e);
 
             return response()->json($e->toProblemDetails(), $e->getHttpStatus());

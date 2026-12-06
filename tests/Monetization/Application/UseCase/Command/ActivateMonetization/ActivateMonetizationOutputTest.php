@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Tests\Monetization\Principal\Application\UseCase\Command\CreatePrincipal;
+namespace Tests\Monetization\Application\UseCase\Command\ActivateMonetization;
 
-use Source\Monetization\Principal\Application\UseCase\Command\CreatePrincipal\CreatePrincipalOutput;
+use Source\Monetization\Application\UseCase\Command\ActivateMonetization\ActivateMonetizationOutput;
 use Source\Monetization\Principal\Domain\Entity\Principal;
 use Source\Monetization\Principal\Domain\ValueObject\PrincipalIdentifier;
 use Source\Monetization\Principal\Domain\ValueObject\PrincipalStatus;
@@ -13,11 +13,11 @@ use Source\Shared\Domain\ValueObject\IdentityIdentifier;
 use Tests\Helper\StrTestHelper;
 use Tests\TestCase;
 
-class CreatePrincipalOutputTest extends TestCase
+class ActivateMonetizationOutputTest extends TestCase
 {
     public function testPublicApi(): void
     {
-        $output = new CreatePrincipalOutput();
+        $output = new ActivateMonetizationOutput();
         $this->assertSame([], $output->toArray());
         $this->assertNull($output->principal());
         $principal = new Principal(new PrincipalIdentifier(StrTestHelper::generateUuid()), new IdentityIdentifier(StrTestHelper::generateUuid()), new AccountIdentifier('00000000-0000-7000-8000-000000000009'), PrincipalStatus::ACTIVE);

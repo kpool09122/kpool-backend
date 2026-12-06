@@ -10,5 +10,5 @@ enum StepUpReturnDestination: string
     case WITHDRAWAL = 'withdrawal';
     case EXTERNAL_CONNECTIONS = 'external-connections';
     case AUTHORIZATION = 'authorization';
-
+    case PAYMENT_CARDS = 'payment-cards';
 }
