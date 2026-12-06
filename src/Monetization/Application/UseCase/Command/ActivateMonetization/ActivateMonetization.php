@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Source\Monetization\Principal\Application\UseCase\Command\CreatePrincipal;
+namespace Source\Monetization\Application\UseCase\Command\ActivateMonetization;
 
+use Source\Monetization\Account\Domain\Factory\MonetizationAccountFactoryInterface;
+use Source\Monetization\Account\Domain\Repository\MonetizationAccountRepositoryInterface;
 use Source\Monetization\Principal\Application\Exception\AccountMembershipRequiredException;
 use Source\Monetization\Principal\Application\Exception\SystemRoleNotFoundException;
 use Source\Monetization\Principal\Application\Service\AccountMembershipServiceInterface;
@@ -16,7 +18,7 @@ use Source\Monetization\Principal\Domain\Repository\PrincipalGroupRepositoryInte
 use Source\Monetization\Principal\Domain\Repository\PrincipalRepositoryInterface;
 use Source\Monetization\Principal\Domain\Repository\RoleRepositoryInterface;
 
-readonly class CreatePrincipal implements CreatePrincipalInterface
+readonly class ActivateMonetization implements ActivateMonetizationInterface
 {
     public function __construct(
         private PrincipalRepositoryInterface $principalRepository,
@@ -25,33 +27,39 @@ readonly class CreatePrincipal implements CreatePrincipalInterface
         private PrincipalGroupFactoryInterface $principalGroupFactory,
         private RoleRepositoryInterface $roleRepository,
         private AccountMembershipServiceInterface $accountMembershipService,
+        private MonetizationAccountRepositoryInterface $monetizationAccountRepository,
+        private MonetizationAccountFactoryInterface $monetizationAccountFactory,
     ) {
     }
 
-    public function process(CreatePrincipalInputPort $input, CreatePrincipalOutputPort $output): void
+    public function process(ActivateMonetizationInputPort $input, ActivateMonetizationOutputPort $output): void
     {
-        if (! $this->accountMembershipService->belongsToActiveAccount($input->identityIdentifier(), $input->accountIdentifier())) {
+        $accountIdentifier = $input->accountIdentifier();
+        if (! $this->accountMembershipService->belongsToActiveAccount($input->identityIdentifier(), $accountIdentifier)) {
             throw new AccountMembershipRequiredException();
         }
-        if ($this->principalRepository->findByIdentityIdentifierAndAccountIdentifier($input->identityIdentifier(), $input->accountIdentifier()) !== null) {
+        if ($this->principalRepository->findByIdentityIdentifierAndAccountIdentifier($input->identityIdentifier(), $accountIdentifier) !== null) {
             throw new PrincipalAlreadyExistsException();
         }
-        $group = $this->principalGroupRepository->findDefaultByAccountIdentifier($input->accountIdentifier());
+        $group = $this->principalGroupRepository->findDefaultByAccountIdentifier($accountIdentifier);
         if ($group === null) {
             $role = $this->roleRepository->findSystemByName(Role::GENERAL) ?? throw new SystemRoleNotFoundException(Role::GENERAL);
-            $group = $this->principalGroupFactory->create(PrincipalGroup::GENERAL_GROUP_NAME, [$role->roleIdentifier()], $input->accountIdentifier(), true);
+            $group = $this->principalGroupFactory->create(PrincipalGroup::GENERAL_GROUP_NAME, [$role->roleIdentifier()], $accountIdentifier, true);
         }
-        $principal = $this->principalFactory->create($input->identityIdentifier(), $input->accountIdentifier());
+        $principal = $this->principalFactory->create($input->identityIdentifier(), $accountIdentifier);
         $this->principalRepository->save($principal);
         $group->addMember($principal->principalIdentifier());
         $this->principalGroupRepository->save($group);
-        if ($this->accountMembershipService->isAccountOwner($input->identityIdentifier(), $input->accountIdentifier())) {
+        if ($this->accountMembershipService->isAccountOwner($input->identityIdentifier(), $accountIdentifier)) {
             $ownerRole = $this->roleRepository->findSystemByName(Role::OWNER) ?? throw new SystemRoleNotFoundException(Role::OWNER);
-            $ownerGroup = $this->principalGroupRepository->findByAccountIdAndName($input->accountIdentifier(), PrincipalGroup::OWNER_GROUP_NAME)
-                ?? $this->principalGroupFactory->create(PrincipalGroup::OWNER_GROUP_NAME, [], $input->accountIdentifier());
+            $ownerGroup = $this->principalGroupRepository->findByAccountIdAndName($accountIdentifier, PrincipalGroup::OWNER_GROUP_NAME)
+                ?? $this->principalGroupFactory->create(PrincipalGroup::OWNER_GROUP_NAME, [], $accountIdentifier);
             $ownerGroup->addRole($ownerRole);
             $ownerGroup->addMember($principal->principalIdentifier());
             $this->principalGroupRepository->save($ownerGroup);
+        }
+        if ($this->monetizationAccountRepository->findByAccountIdentifier($accountIdentifier) === null) {
+            $this->monetizationAccountRepository->createIfMissing($this->monetizationAccountFactory->create($accountIdentifier));
         }
         $output->setPrincipal($principal);
     }

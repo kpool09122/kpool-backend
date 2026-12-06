@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Application\Http\Action\Monetization\Principal\Command\CreatePrincipal;
+namespace Application\Http\Action\Monetization\Command\ActivateMonetization;
 
 use Application\Http\Context\AccountContext;
 use Application\Http\Context\ActorContext;
@@ -12,19 +12,17 @@ use Application\Http\Exceptions\InternalServerErrorHttpException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 use Psr\Log\LoggerInterface;
-use Source\Monetization\Account\Application\UseCase\Command\ProvisionMonetizationAccount\ProvisionMonetizationAccountInterface;
 use Source\Monetization\Principal\Application\Exception\AccountMembershipRequiredException;
-use Source\Monetization\Principal\Application\UseCase\Command\CreatePrincipal\CreatePrincipalInput;
-use Source\Monetization\Principal\Application\UseCase\Command\CreatePrincipal\CreatePrincipalInterface;
-use Source\Monetization\Principal\Application\UseCase\Command\CreatePrincipal\CreatePrincipalOutput;
+use Source\Monetization\Application\UseCase\Command\ActivateMonetization\ActivateMonetizationInput;
+use Source\Monetization\Application\UseCase\Command\ActivateMonetization\ActivateMonetizationInterface;
+use Source\Monetization\Application\UseCase\Command\ActivateMonetization\ActivateMonetizationOutput;
 use Source\Monetization\Principal\Domain\Exception\PrincipalAlreadyExistsException;
 use Throwable;
 
-readonly class CreatePrincipalAction
+readonly class ActivateMonetizationAction
 {
     public function __construct(
-        private CreatePrincipalInterface $createPrincipal,
-        private ProvisionMonetizationAccountInterface $provisionMonetizationAccount,
+        private ActivateMonetizationInterface $activateMonetization,
         private ActorContext $actorContext,
         private AccountContext $accountContext,
         private LoggerInterface $logger,
@@ -36,12 +34,9 @@ readonly class CreatePrincipalAction
     {
         try {
             try {
-                $input = new CreatePrincipalInput($this->accountContext->originalIdentityIdentifier(), $this->accountContext->principal()->accountIdentifier());
-                $output = new CreatePrincipalOutput();
-                DB::transaction(function () use ($input, $output): void {
-                    $this->createPrincipal->process($input, $output);
-                    $this->provisionMonetizationAccount->ensureExists($input->accountIdentifier());
-                });
+                $input = new ActivateMonetizationInput($this->accountContext->originalIdentityIdentifier(), $this->accountContext->principal()->accountIdentifier());
+                $output = new ActivateMonetizationOutput();
+                DB::transaction(fn () => $this->activateMonetization->process($input, $output));
             } catch (AccountMembershipRequiredException $e) {
                 throw new ForbiddenHttpException(detail: error_message('unauthorized', $this->actorContext->language->value), previous: $e);
             } catch (PrincipalAlreadyExistsException $e) {

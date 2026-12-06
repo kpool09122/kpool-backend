@@ -9,8 +9,6 @@ use Source\Monetization\Account\Application\UseCase\Command\DeletePaymentMethod\
 use Source\Monetization\Account\Application\UseCase\Command\DeletePaymentMethod\DeletePaymentMethodInterface;
 use Source\Monetization\Account\Application\UseCase\Command\PrepareCardRegistration\PrepareCardRegistration;
 use Source\Monetization\Account\Application\UseCase\Command\PrepareCardRegistration\PrepareCardRegistrationInterface;
-use Source\Monetization\Account\Application\UseCase\Command\ProvisionMonetizationAccount\ProvisionMonetizationAccount;
-use Source\Monetization\Account\Application\UseCase\Command\ProvisionMonetizationAccount\ProvisionMonetizationAccountInterface;
 use Source\Monetization\Account\Application\UseCase\Command\RegisterPaymentMethod\RegisterPaymentMethod;
 use Source\Monetization\Account\Application\UseCase\Command\RegisterPaymentMethod\RegisterPaymentMethodInterface;
 use Source\Monetization\Account\Application\UseCase\Command\SyncPayoutAccount\SyncPayoutAccount;
@@ -19,6 +17,8 @@ use Source\Monetization\Account\Application\UseCase\Query\GetPaymentMethod\GetPa
 use Source\Monetization\Account\Application\UseCase\Query\ListPaymentMethods\ListPaymentMethodsInterface;
 use Source\Monetization\Account\Infrastructure\Query\GetPaymentMethod;
 use Source\Monetization\Account\Infrastructure\Query\ListPaymentMethods;
+use Source\Monetization\Application\UseCase\Command\ActivateMonetization\ActivateMonetization;
+use Source\Monetization\Application\UseCase\Command\ActivateMonetization\ActivateMonetizationInterface;
 use Source\Monetization\Billing\Application\UseCase\Command\CreateInvoice\CreateInvoice;
 use Source\Monetization\Billing\Application\UseCase\Command\CreateInvoice\CreateInvoiceInterface;
 use Source\Monetization\Billing\Application\UseCase\Command\RecordPayment\RecordPayment;
@@ -29,8 +29,6 @@ use Source\Monetization\Payment\Application\UseCase\Command\CapturePayment\Captu
 use Source\Monetization\Payment\Application\UseCase\Command\CapturePayment\CapturePaymentInterface;
 use Source\Monetization\Payment\Application\UseCase\Command\RefundPayment\RefundPayment;
 use Source\Monetization\Payment\Application\UseCase\Command\RefundPayment\RefundPaymentInterface;
-use Source\Monetization\Principal\Application\UseCase\Command\CreatePrincipal\CreatePrincipal;
-use Source\Monetization\Principal\Application\UseCase\Command\CreatePrincipal\CreatePrincipalInterface;
 use Source\Monetization\Principal\Application\UseCase\Command\UpdatePrincipalGroupMembers\UpdatePrincipalGroupMembers;
 use Source\Monetization\Principal\Application\UseCase\Command\UpdatePrincipalGroupMembers\UpdatePrincipalGroupMembersInterface;
 use Source\Monetization\Principal\Application\UseCase\Query\GetCurrentPrincipal\GetCurrentPrincipalInterface;
@@ -51,7 +49,7 @@ class UseCaseServiceProvider extends ServiceProvider
         $this->app->singleton(ListPaymentMethodsInterface::class, ListPaymentMethods::class);
         $this->app->singleton(GetPaymentMethodInterface::class, GetPaymentMethod::class);
 
-        $this->app->singleton(CreatePrincipalInterface::class, CreatePrincipal::class);
+        $this->app->singleton(ActivateMonetizationInterface::class, ActivateMonetization::class);
 
         $this->app->singleton(GetCurrentPrincipalInterface::class, GetCurrentPrincipal::class);
         $this->app->singleton(ListPrincipalGroupsInterface::class, ListPrincipalGroups::class);
@@ -60,7 +58,6 @@ class UseCaseServiceProvider extends ServiceProvider
         $this->app->singleton(UpdatePrincipalGroupMembersInterface::class, UpdatePrincipalGroupMembers::class);
 
         // Account
-        $this->app->singleton(ProvisionMonetizationAccountInterface::class, ProvisionMonetizationAccount::class);
         $this->app->singleton(RegisterPaymentMethodInterface::class, RegisterPaymentMethod::class);
         $this->app->singleton(SyncPayoutAccountInterface::class, SyncPayoutAccount::class);
 

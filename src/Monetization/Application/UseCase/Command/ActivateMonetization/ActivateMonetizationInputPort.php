@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Source\Monetization\Principal\Application\UseCase\Command\CreatePrincipal;
+namespace Source\Monetization\Application\UseCase\Command\ActivateMonetization;
 
 use Source\Shared\Domain\ValueObject\AccountIdentifier;
 use Source\Shared\Domain\ValueObject\IdentityIdentifier;
 
-interface CreatePrincipalInputPort
+interface ActivateMonetizationInputPort
 {
     public function accountIdentifier(): AccountIdentifier;
 
