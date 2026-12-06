@@ -543,36 +543,15 @@ paths:
   /payment-methods/setup-intents:
     post:
       operationId: PaymentMethodOperations_prepareCardRegistration
-      description: Compare a new unattached Stripe PaymentMethod against cards in the effective Account before creating a card-only off-session SetupIntent. Requires card_registration_prepare permission and recent authentication. Only the PaymentMethod identifier is accepted. A duplicate returns 200 without a SetupIntent. Otherwise use the returned clientSecret only with Stripe.js.
+      description: Compare a new unattached Stripe PaymentMethod against cards in the effective Account before creating a card-only off-session SetupIntent. Requires card_registration_prepare permission and recent authentication. Only the PaymentMethod identifier is accepted. A duplicate returns 409 with code payment_method_already_exists without creating a SetupIntent. Otherwise use the returned clientSecret only with Stripe.js.
       parameters: []
       responses:
-        '200':
-          description: The request has succeeded.
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  registrationResult:
-                    type: string
-                    enum:
-                      - already_registered
-                required:
-                  - registrationResult
         '201':
           description: The request has succeeded and a new resource has been created as a result.
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  setupIntentIdentifier:
-                    type: string
-                  clientSecret:
-                    type: string
-                required:
-                  - setupIntentIdentifier
-                  - clientSecret
+                $ref: '#/components/schemas/CardRegistrationPreparation'
         '401':
           description: Access is unauthorized.
           content:
@@ -590,7 +569,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+                $ref: '#/components/schemas/PrepareCardRegistrationConflictProblem'
         '419':
           description: Client error
           content:
@@ -1418,6 +1397,18 @@ components:
       allOf:
         - $ref: '#/components/schemas/PaymentSummary'
       description: Authorized payment with payment method display information.
+    CardRegistrationPreparation:
+      type: object
+      required:
+        - setupIntentIdentifier
+        - clientSecret
+      properties:
+        setupIntentIdentifier:
+          type: string
+          pattern: ^seti_[A-Za-z0-9]+$
+        clientSecret:
+          type: string
+          minLength: 1
     CreateInvoiceRequestBody:
       type: object
       required:
@@ -1847,6 +1838,32 @@ components:
           nullable: true
           description: Reason for the latest refund.
       description: Payment snapshot returned by authorize/capture/refund commands.
+    PrepareCardRegistrationConflictProblem:
+      type: object
+      required:
+        - code
+      properties:
+        type:
+          type: string
+          description: URI reference identifying the problem type.
+        status:
+          type: integer
+          format: int32
+          description: HTTP status code.
+        title:
+          type: string
+          description: Short error title.
+        detail:
+          type: string
+          description: Human-readable error detail.
+        instance:
+          type: string
+          description: URI reference identifying the specific occurrence.
+        code:
+          type: string
+          enum:
+            - payment_method_already_exists
+            - card_registration_rejected
     PrepareCardRegistrationRequestBody:
       type: object
       required:

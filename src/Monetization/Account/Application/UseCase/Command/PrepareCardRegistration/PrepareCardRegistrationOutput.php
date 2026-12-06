@@ -23,13 +23,14 @@ class PrepareCardRegistrationOutput implements PrepareCardRegistrationOutputPort
         $this->preparation = $preparation;
     }
 
-    /** @return array{registrationResult: 'already_registered'}|array{setupIntentIdentifier: string, clientSecret: string} */
+    public function isAlreadyRegistered(): bool
+    {
+        return $this->alreadyRegistered;
+    }
+
+    /** @return array{setupIntentIdentifier: string, clientSecret: string} */
     public function toArray(): array
     {
-        if ($this->alreadyRegistered) {
-            return ['registrationResult' => 'already_registered'];
-        }
-
         $preparation = $this->preparation ?? throw new LogicException('Card registration has not been prepared.');
 
         return ['setupIntentIdentifier' => (string) $preparation->identifier, 'clientSecret' => $preparation->clientSecret];

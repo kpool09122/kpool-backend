@@ -75,9 +75,15 @@ readonly class PrepareCardRegistrationAction
             throw new InternalServerErrorHttpException(previous: $e);
         }
 
-        $body = $output->toArray();
-        $status = isset($body['registrationResult']) ? Response::HTTP_OK : Response::HTTP_CREATED;
+        if ($output->isAlreadyRegistered()) {
+            $conflict = new ConflictHttpException(
+                detail: error_message('payment_method_already_exists', $this->actorContext->language->value),
+                extensions: ['code' => 'payment_method_already_exists'],
+            );
 
-        return response()->json($body, $status)->header('Cache-Control', 'no-store');
+            return response()->json($conflict->toProblemDetails(), $conflict->getHttpStatus())->header('Cache-Control', 'no-store');
+        }
+
+        return response()->json($output->toArray(), Response::HTTP_CREATED)->header('Cache-Control', 'no-store');
     }
 }

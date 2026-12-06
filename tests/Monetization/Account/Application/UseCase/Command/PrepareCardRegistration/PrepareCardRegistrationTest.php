@@ -113,9 +113,12 @@ class PrepareCardRegistrationTest extends TestCase
         $useCase = new PrepareCardRegistration($fixture->monetizationAccountRepository, $fixture->principalRepository, $fixture->principalReachability, $fixture->policyEvaluator, $fixture->stepUpAuthenticationStorageService, $fixture->cardGateway, $repository);
         $output = new PrepareCardRegistrationOutput();
         $useCase->process(new PrepareCardRegistrationInput($fixture->account->accountIdentifier(), $fixture->principalId, $paymentMethodId), $output);
-        self::assertSame(
-            $alreadyRegistered ? ['registrationResult' => 'already_registered'] : ['setupIntentIdentifier' => 'seti_test123', 'clientSecret' => 'secret_test'],
-            $output->toArray(),
-        );
+        self::assertSame($alreadyRegistered, $output->isAlreadyRegistered());
+        if (! $alreadyRegistered) {
+            self::assertSame(
+                ['setupIntentIdentifier' => 'seti_test123', 'clientSecret' => 'secret_test'],
+                $output->toArray(),
+            );
+        }
     }
 }
