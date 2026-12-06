@@ -185,4 +185,5 @@ return [
     'invalid_account_category_change_request' => 'No se puede enviar la solicitud de cambio de categoría de cuenta. Comprueba el estado de tu solicitud.',
     'invalid_account_category_change_request_withdrawal' => 'Solo se pueden retirar solicitudes de cambio de categoría pendientes.',
     'account_category_change_request_not_found' => 'No se encontró la solicitud de cambio de categoría.',
+    'connected_account_not_linked' => 'Inicia primero el registro de la cuenta bancaria para pagos.',
 ];

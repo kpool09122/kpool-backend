@@ -723,7 +723,7 @@ interface IdentityAuthOperations {
   @doc("Create a linked-SSO recent authentication URL when no passkey is registered. Persist the allowlisted return destination in the originating login session on the server. The result is reusable for ten minutes by the same identity and login session without consumption or extension.")
   startStepUpWithSocial(
     @path provider: string,
-    @query returnTo: "passkeys" | "withdrawal" | "external-connections" | "authorization" | "payment-cards",
+    @query returnTo: "passkeys" | "withdrawal" | "external-connections" | "authorization" | "payment-cards" | "bank-accounts",
   ): RedirectUrlResponse | KPool.Common.UnauthorizedProblemResponse | KPool.Common.UnprocessableEntityProblemResponse | KPool.Common.InternalServerErrorProblemResponse | KPool.Common.TooManyRequestsProblemResponse | KPool.Common.ServiceUnavailableProblemResponse;
 
   @post

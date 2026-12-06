@@ -12,4 +12,5 @@ enum Action: string
     case PAYMENT_METHOD_READ = 'payment_method_read';
     case PAYMENT_METHOD_DELETE = 'payment_method_delete';
     case PAYMENT_METHOD_REGISTER = 'payment_method_register';
+    case BANK_ACCOUNT_MANAGE = 'bank_account_manage';
 }

@@ -24,8 +24,8 @@ model PrincipalConditionClause {
 
 model PrincipalPolicyStatement {
   effect: "allow" | "deny";
-  actions: ("principal_group_read" | "principal_group_manage" | "payment_method_register")[];
-  resourceTypes: ("principal_group" | "payment_method")[];
+  actions: ("principal_group_read" | "principal_group_manage" | "payment_method_register" | "card_registration_prepare" | "payment_method_read" | "payment_method_delete" | "bank_account_manage")[];
+  resourceTypes: ("principal_group" | "payment_method" | "bank_account")[];
   condition: { clauses: PrincipalConditionClause[] } | null;
 }
 
@@ -205,7 +205,7 @@ alias EmptyJsonArray = unknown[];
 @doc("Seller onboarding URL payload.")
 model SellerOnboardingSummary {
   @doc("Stripe onboarding URL.")
-  onboardingUrl?: string | null;
+  onboardingUrl: string;
 }
 
 @doc("Current payment method managed by the monetization account.")
@@ -372,10 +372,6 @@ model OnboardSellerRequestBody {
   email: string;
   @doc("Country code used for Stripe onboarding.")
   countryCode: SellerOnboardingCountryCode;
-  @doc("Refresh URL returned to Stripe Connect.")
-  refreshUrl: string;
-  @doc("Return URL returned to Stripe Connect.")
-  returnUrl: string;
 }
 
 @doc("Request body for registering a payment method.")
@@ -495,6 +491,7 @@ model SettleRevenueRequestBody {
 @doc("Response returned when seller onboarding succeeds.")
 model OnboardSellerResponse {
   @statusCode statusCode: 200;
+  @header cacheControl: "no-store";
   @body body: SellerOnboardingSummary;
 }
 
@@ -542,14 +539,6 @@ model SettleRevenueResponse {
 
 @route("/accounts")
 interface MonetizationAccountOperations {
-  @post
-  @route("/{monetizationAccountId}/onboard-seller")
-  @doc("Create a seller onboarding URL for the specified monetization account.")
-  onboardSeller(
-    @path monetizationAccountId: Uuid,
-    @body body: OnboardSellerRequestBody,
-  ): OnboardSellerResponse | KPool.Common.UnauthorizedProblemResponse | KPool.Common.NotFoundProblemResponse | KPool.Common.ConflictProblemResponse | KPool.Common.UnprocessableEntityProblemResponse | KPool.Common.InternalServerErrorProblemResponse | KPool.Common.CsrfTokenMismatchProblemResponse | KPool.Common.TooManyRequestsProblemResponse | KPool.Common.ServiceUnavailableProblemResponse;
-
   @post
   @route("/sync-payout-account")
   @doc("Synchronize payout account data from a gateway event payload.")
@@ -676,4 +665,24 @@ interface MonetizationSettlementOperations {
   settleRevenue(
     @body body: SettleRevenueRequestBody,
   ): SettleRevenueResponse | KPool.Common.UnauthorizedProblemResponse | KPool.Common.NotFoundProblemResponse | KPool.Common.UnprocessableEntityProblemResponse | KPool.Common.InternalServerErrorProblemResponse | KPool.Common.CsrfTokenMismatchProblemResponse | KPool.Common.TooManyRequestsProblemResponse | KPool.Common.ServiceUnavailableProblemResponse;
+}
+
+model BankAccountManagementLinkResponse {
+  @statusCode statusCode: 200;
+  @header cacheControl: "no-store";
+  @body body: { managementUrl: string; };
+}
+
+interface BankAccountLinkOperations {
+  @post
+  @route("/bank-accounts/onboarding-links")
+  @useAuth(SessionCookieAuth)
+  @doc("Start or resume Express onboarding for the session's effective Monetization Account. Requires active reachable Principal, bank_account_manage permission (Owner by default), and recent authentication within 10 minutes in the same login session. Unauthorized permission/access returns 403, missing/expired recent authentication returns 401 with code recent_authentication_required; neither calls Stripe. Every issuance rechecks authorization. Target Account and connected Account IDs cannot be selected by the caller. Return and refresh URLs are server-managed FRONTEND_URL + /admin/monetization/bank-accounts; refresh returns to that screen to request another link with the same checks, never automatically reissues via GET. Links are not cached or logged. Stripe handles authentication and bank modification/deletion after navigation.")
+  onboardSeller(@body body: OnboardSellerRequestBody): OnboardSellerResponse | UnauthorizedProblemResponse | ForbiddenProblemResponse | UnprocessableEntityProblemResponse | CsrfTokenMismatchProblemResponse | TooManyRequestsProblemResponse | ServiceUnavailableProblemResponse | InternalServerErrorProblemResponse;
+
+  @post
+  @route("/bank-accounts/management-links")
+  @useAuth(SessionCookieAuth)
+  @doc("Issue a fresh single-use Express Dashboard Login Link for the connected Account bound to the session's effective Monetization Account. Same fresh authorization and session-bound recent authentication as onboarding, including reissuance after expiry/use. No target ID, redirect URL, or bank data is accepted. Returns 403 for denied access, 401 recent_authentication_required before Stripe for invalid step-up, and 409 if no connected Account exists. Navigate to payout bank settings inside Stripe; available change/delete operations depend on Stripe's Japanese Account conditions. Link is not stored or logged.")
+  createBankAccountManagementLink(): BankAccountManagementLinkResponse | UnauthorizedProblemResponse | ForbiddenProblemResponse | ConflictProblemResponse | CsrfTokenMismatchProblemResponse | TooManyRequestsProblemResponse | ServiceUnavailableProblemResponse | InternalServerErrorProblemResponse;
 }

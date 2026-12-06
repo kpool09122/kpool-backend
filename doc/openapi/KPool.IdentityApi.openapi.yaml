@@ -1487,6 +1487,7 @@ paths:
               - external-connections
               - authorization
               - payment-cards
+              - bank-accounts
           explode: false
       responses:
         '200':

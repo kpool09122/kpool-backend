@@ -185,4 +185,5 @@ return [
     'invalid_account_category_change_request' => '계정 카테고리 변경 신청을 제출할 수 없습니다. 신청 상태를 확인해 주세요.',
     'invalid_account_category_change_request_withdrawal' => '심사 대기 중인 카테고리 변경 신청만 철회할 수 있습니다.',
     'account_category_change_request_not_found' => '카테고리 변경 신청을 찾을 수 없습니다.',
+    'connected_account_not_linked' => '먼저 정산 은행 계좌 등록을 시작해 주세요.',
 ];

@@ -4,193 +4,104 @@ declare(strict_types=1);
 
 namespace Tests\Monetization\Account\Application\UseCase\Command\OnboardSeller;
 
-use Illuminate\Contracts\Container\BindingResolutionException;
-use Mockery;
+use Mockery\Adapter\Phpunit\MockeryPHPUnitIntegration;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use Source\Identity\Domain\Exception\StepUpAuthenticationRequiredException;
+use Source\Monetization\Account\Application\UseCase\Command\OnboardSeller\OnboardSeller;
 use Source\Monetization\Account\Application\UseCase\Command\OnboardSeller\OnboardSellerInput;
-use Source\Monetization\Account\Application\UseCase\Command\OnboardSeller\OnboardSellerInterface;
 use Source\Monetization\Account\Application\UseCase\Command\OnboardSeller\OnboardSellerOutput;
-use Source\Monetization\Account\Domain\Entity\MonetizationAccount;
-use Source\Monetization\Account\Domain\Exception\CapabilityAlreadyGrantedException;
-use Source\Monetization\Account\Domain\Exception\MonetizationAccountNotFoundException;
-use Source\Monetization\Account\Domain\Repository\MonetizationAccountRepositoryInterface;
 use Source\Monetization\Account\Domain\Service\ConnectGatewayInterface;
 use Source\Monetization\Account\Domain\ValueObject\Capability;
 use Source\Monetization\Account\Domain\ValueObject\ConnectedAccountId;
-use Source\Monetization\Account\Domain\ValueObject\MonetizationAccountIdentifier;
-use Source\Monetization\Account\Infrastructure\Exception\StripeConnectException;
-use Source\Shared\Domain\ValueObject\AccountIdentifier;
+use Source\Monetization\Shared\Domain\Exception\UnauthorizedException;
 use Source\Shared\Domain\ValueObject\CountryCode;
 use Source\Shared\Domain\ValueObject\Email;
-use Tests\Helper\StrTestHelper;
-use Tests\TestCase;
+use Tests\Helper\BankAccountLinkFixture;
 
 class OnboardSellerTest extends TestCase
 {
-    /**
-     * 正常系: 新規でStripe Connected Accountを作成しオンボーディングURLを返却すること
-     *
-     * @throws BindingResolutionException
-     * @throws MonetizationAccountNotFoundException
-     * @throws CapabilityAlreadyGrantedException
-     * @throws StripeConnectException
-     */
-    public function testProcessCreatesConnectedAccountAndReturnsOnboardingUrl(): void
+    use MockeryPHPUnitIntegration;
+
+    /** @return iterable<string, array{string}> */
+    public static function unauthorizedCases(): iterable
     {
-        $monetizationAccountId = StrTestHelper::generateUuid();
-        $stripeConnectedAccountId = new ConnectedAccountId('acct_1234567890');
-        $expectedUrl = 'https://connect.stripe.com/setup/onboarding/1234';
-        $email = new Email('seller@example.com');
-        $countryCode = CountryCode::JAPAN;
-
-        $account = new MonetizationAccount(
-            new MonetizationAccountIdentifier($monetizationAccountId),
-            new AccountIdentifier(StrTestHelper::generateUuid()),
-            [],
-            null,
-            null
-        );
-
-        $repository = Mockery::mock(MonetizationAccountRepositoryInterface::class);
-        $repository->shouldReceive('findById')
-            ->once()
-            ->andReturn($account);
-
-        $repository->shouldReceive('save')
-            ->once()
-            ->with(Mockery::on(static fn (MonetizationAccount $savedAccount) => $savedAccount->stripeConnectedAccountId() === $stripeConnectedAccountId
-                && $savedAccount->hasCapability(Capability::SELL)
-                && ! $savedAccount->hasCapability(Capability::RECEIVE_PAYOUT)))
-            ->andReturnNull();
-
-        $connectGateway = Mockery::mock(ConnectGatewayInterface::class);
-        $connectGateway->shouldReceive('createConnectedAccount')
-            ->once()
-            ->with($email, $countryCode)
-            ->andReturn($stripeConnectedAccountId);
-
-        $connectGateway->shouldReceive('createAccountLink')
-            ->once()
-            ->with(
-                $stripeConnectedAccountId,
-                'https://example.com/refresh',
-                'https://example.com/return'
-            )
-            ->andReturn($expectedUrl);
-
-        $this->app()->instance(MonetizationAccountRepositoryInterface::class, $repository);
-        $this->app()->instance(ConnectGatewayInterface::class, $connectGateway);
-        $useCase = $this->app()->make(OnboardSellerInterface::class);
-
-        $input = new OnboardSellerInput(
-            new MonetizationAccountIdentifier($monetizationAccountId),
-            $email,
-            $countryCode,
-            'https://example.com/refresh',
-            'https://example.com/return'
-        );
-        $output = new OnboardSellerOutput();
-
-        $useCase->process($input, $output);
-
-        $result = $output->toArray();
-        $this->assertSame($expectedUrl, $result['onboardingUrl']);
+        foreach (['missing account', 'missing principal', 'foreign principal', 'suspended', 'forced stop', 'unreachable', 'denied'] as $scenario) {
+            yield $scenario => [$scenario];
+        }
     }
 
-    /**
-     * 正常系: 既にStripe Connected Accountがある場合はAccount Linkのみを返却すること
-     *
-     * @throws BindingResolutionException
-     * @throws MonetizationAccountNotFoundException
-     * @throws CapabilityAlreadyGrantedException
-     * @throws StripeConnectException
-     */
-    public function testProcessReturnsOnboardingUrlWhenConnectedAccountExists(): void
+    #[DataProvider('unauthorizedCases')]
+    public function testRejectsUnauthorizedBeforeExternalSideEffects(string $scenario): void
     {
-        $monetizationAccountId = StrTestHelper::generateUuid();
-        $existingStripeConnectedAccountId = new ConnectedAccountId('acct_existing');
-        $expectedUrl = 'https://connect.stripe.com/setup/onboarding/existing';
-
-        $account = new MonetizationAccount(
-            new MonetizationAccountIdentifier($monetizationAccountId),
-            new AccountIdentifier(StrTestHelper::generateUuid()),
-            [Capability::SELL, Capability::RECEIVE_PAYOUT],
-            null,
-            $existingStripeConnectedAccountId
-        );
-
-        $repository = Mockery::mock(MonetizationAccountRepositoryInterface::class);
-        $repository->shouldReceive('findById')
-            ->once()
-            ->andReturn($account);
-        $repository->shouldNotReceive('save');
-
-        $connectGateway = Mockery::mock(ConnectGatewayInterface::class);
-        $connectGateway->shouldNotReceive('createConnectedAccount');
-        $connectGateway->shouldReceive('createAccountLink')
-            ->once()
-            ->with(
-                $existingStripeConnectedAccountId,
-                'https://example.com/refresh',
-                'https://example.com/return'
-            )
-            ->andReturn($expectedUrl);
-
-        $this->app()->instance(MonetizationAccountRepositoryInterface::class, $repository);
-        $this->app()->instance(ConnectGatewayInterface::class, $connectGateway);
-        $useCase = $this->app()->make(OnboardSellerInterface::class);
-
-        $input = new OnboardSellerInput(
-            new MonetizationAccountIdentifier($monetizationAccountId),
-            new Email('seller@example.com'),
-            CountryCode::JAPAN,
-            'https://example.com/refresh',
-            'https://example.com/return'
-        );
-        $output = new OnboardSellerOutput();
-
-        $useCase->process($input, $output);
-
-        $result = $output->toArray();
-        $this->assertSame($expectedUrl, $result['onboardingUrl']);
+        $fixture = new BankAccountLinkFixture();
+        $fixture->authorize($scenario);
+        $gateway = BankAccountLinkFixture::mock(ConnectGatewayInterface::class);
+        $useCase = new OnboardSeller($fixture->monetizationAccountRepository, $gateway, $fixture->principalRepository, $fixture->principalReachability, $fixture->policyEvaluator, $fixture->stepUpAuthenticationStorageService);
+        $this->expectException(UnauthorizedException::class);
+        $useCase->process(new OnboardSellerInput($fixture->account->accountIdentifier(), $fixture->principalId, new Email('seller@example.com'), CountryCode::JAPAN), new OnboardSellerOutput());
     }
 
-    /**
-     * 異常系: MonetizationAccountが存在しない場合に例外がスローされること
-     *
-     * @throws BindingResolutionException
-     * @throws MonetizationAccountNotFoundException
-     * @throws CapabilityAlreadyGrantedException
-     * @throws StripeConnectException
-     */
-    public function testProcessThrowsExceptionWhenAccountNotFound(): void
+    public function testRejectsExpiredStepUpBeforeExternalSideEffects(): void
     {
-        $monetizationAccountId = StrTestHelper::generateUuid();
+        $fixture = new BankAccountLinkFixture();
+        $fixture->authorize();
+        $fixture->stepUpAuthenticationStorageService->shouldReceive('requireValid')->once()->andThrow(new StepUpAuthenticationRequiredException());
+        $gateway = BankAccountLinkFixture::mock(ConnectGatewayInterface::class);
+        $useCase = new OnboardSeller($fixture->monetizationAccountRepository, $gateway, $fixture->principalRepository, $fixture->principalReachability, $fixture->policyEvaluator, $fixture->stepUpAuthenticationStorageService);
+        $this->expectException(StepUpAuthenticationRequiredException::class);
+        $useCase->process(new OnboardSellerInput($fixture->account->accountIdentifier(), $fixture->principalId, new Email('seller@example.com'), CountryCode::JAPAN), new OnboardSellerOutput());
+    }
 
-        $repository = Mockery::mock(MonetizationAccountRepositoryInterface::class);
-        $repository->shouldReceive('findById')
-            ->once()
-            ->andReturn(null);
-        $repository->shouldNotReceive('save');
-
-        $connectGateway = Mockery::mock(ConnectGatewayInterface::class);
-        $connectGateway->shouldNotReceive('createConnectedAccount');
-        $connectGateway->shouldNotReceive('createAccountLink');
-
-        $this->expectException(MonetizationAccountNotFoundException::class);
-
-        $this->app()->instance(MonetizationAccountRepositoryInterface::class, $repository);
-        $this->app()->instance(ConnectGatewayInterface::class, $connectGateway);
-        $useCase = $this->app()->make(OnboardSellerInterface::class);
-
-        $input = new OnboardSellerInput(
-            new MonetizationAccountIdentifier($monetizationAccountId),
-            new Email('seller@example.com'),
-            CountryCode::JAPAN,
-            'https://example.com/refresh',
-            'https://example.com/return'
-        );
+    public function testReissuesFreshLinksForOnlyTheLinkedAccount(): void
+    {
+        $fixture = new BankAccountLinkFixture();
+        $fixture->authorize(times: 2);
+        $fixture->allowStepUp();
+        $fixture->allowStepUp();
+        $connectedId = new ConnectedAccountId('acct_test123456');
+        $fixture->account->linkStripeConnectedAccount($connectedId);
+        $gateway = BankAccountLinkFixture::mock(ConnectGatewayInterface::class);
+        $gateway->shouldReceive('createAccountLink')->with($connectedId)->twice()->andReturn('https://connect.stripe.com/first', 'https://connect.stripe.com/second');
+        $useCase = new OnboardSeller($fixture->monetizationAccountRepository, $gateway, $fixture->principalRepository, $fixture->principalReachability, $fixture->policyEvaluator, $fixture->stepUpAuthenticationStorageService);
         $output = new OnboardSellerOutput();
+        $useCase->process(new OnboardSellerInput($fixture->account->accountIdentifier(), $fixture->principalId, new Email('seller@example.com'), CountryCode::JAPAN), $output);
+        self::assertSame(['onboardingUrl' => 'https://connect.stripe.com/first'], $output->toArray());
+        $useCase->process(new OnboardSellerInput($fixture->account->accountIdentifier(), $fixture->principalId, new Email('seller@example.com'), CountryCode::JAPAN), $output);
+        self::assertSame(['onboardingUrl' => 'https://connect.stripe.com/second'], $output->toArray());
+    }
 
-        $useCase->process($input, $output);
+    public function testCreatesAndPersistsConnectedAccountBeforeLinkIssuance(): void
+    {
+        $fixture = new BankAccountLinkFixture();
+        $fixture->authorize();
+        $fixture->allowStepUp();
+        $gateway = BankAccountLinkFixture::mock(ConnectGatewayInterface::class);
+        $connectedId = new ConnectedAccountId('acct_new123456');
+        $gateway->shouldReceive('createConnectedAccount')->once()->withArgs(static fn (Email $email, CountryCode $country): bool => (string) $email === 'seller@example.com' && $country === CountryCode::JAPAN)->andReturn($connectedId);
+        $fixture->monetizationAccountRepository->shouldReceive('save')->with($fixture->account)->once()->globally()->ordered();
+        $gateway->shouldReceive('createAccountLink')->with($connectedId)->once()->globally()->ordered()->andReturn('https://connect.stripe.com/new');
+        $useCase = new OnboardSeller($fixture->monetizationAccountRepository, $gateway, $fixture->principalRepository, $fixture->principalReachability, $fixture->policyEvaluator, $fixture->stepUpAuthenticationStorageService);
+        $output = new OnboardSellerOutput();
+        $useCase->process(new OnboardSellerInput($fixture->account->accountIdentifier(), $fixture->principalId, new Email('seller@example.com'), CountryCode::JAPAN), $output);
+        self::assertSame($connectedId, $fixture->account->stripeConnectedAccountId());
+        self::assertTrue($fixture->account->canSell());
+        self::assertFalse($fixture->account->hasCapability(Capability::RECEIVE_PAYOUT));
+        self::assertSame(['onboardingUrl' => 'https://connect.stripe.com/new'], $output->toArray());
+    }
+
+    public function testReissuanceDoesNotReuseEarlierPermission(): void
+    {
+        $fixture = new BankAccountLinkFixture();
+        $fixture->authorize(times: 2, nextAllowed: false);
+        $fixture->allowStepUp();
+        $connectedId = new ConnectedAccountId('acct_test123456');
+        $fixture->account->linkStripeConnectedAccount($connectedId);
+        $gateway = BankAccountLinkFixture::mock(ConnectGatewayInterface::class);
+        $gateway->shouldReceive('createAccountLink')->with($connectedId)->once()->andReturn('https://connect.stripe.com/first');
+        $useCase = new OnboardSeller($fixture->monetizationAccountRepository, $gateway, $fixture->principalRepository, $fixture->principalReachability, $fixture->policyEvaluator, $fixture->stepUpAuthenticationStorageService);
+        $useCase->process(new OnboardSellerInput($fixture->account->accountIdentifier(), $fixture->principalId, new Email('seller@example.com'), CountryCode::JAPAN), new OnboardSellerOutput());
+        $this->expectException(UnauthorizedException::class);
+        $useCase->process(new OnboardSellerInput($fixture->account->accountIdentifier(), $fixture->principalId, new Email('seller@example.com'), CountryCode::JAPAN), new OnboardSellerOutput());
     }
 }

@@ -18,17 +18,13 @@ class OnboardSellerRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'monetizationAccountId' => ['required', 'uuid'],
             'email' => ['required', 'email'],
             'countryCode' => ['required', 'string', 'in:JP,KR,US'],
-            'refreshUrl' => ['required', 'url'],
-            'returnUrl' => ['required', 'url'],
+            'monetizationAccountId' => ['prohibited'],
+            'accountIdentifier' => ['prohibited'],
+            'refreshUrl' => ['prohibited'],
+            'returnUrl' => ['prohibited'],
         ];
-    }
-
-    public function monetizationAccountId(): string
-    {
-        return RequestValue::string($this->input('monetizationAccountId'));
     }
 
     public function email(): string
@@ -39,15 +35,5 @@ class OnboardSellerRequest extends FormRequest
     public function countryCode(): string
     {
         return RequestValue::string($this->input('countryCode'));
-    }
-
-    public function refreshUrl(): string
-    {
-        return RequestValue::string($this->input('refreshUrl'));
-    }
-
-    public function returnUrl(): string
-    {
-        return RequestValue::string($this->input('returnUrl'));
     }
 }
