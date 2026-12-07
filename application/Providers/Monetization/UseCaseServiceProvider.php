@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace Application\Providers\Monetization;
 
 use Illuminate\Support\ServiceProvider;
-use Source\Monetization\Account\Application\UseCase\Command\DeletePayoutAccount\DeletePayoutAccount;
-use Source\Monetization\Account\Application\UseCase\Command\DeletePayoutAccount\DeletePayoutAccountInterface;
 use Source\Monetization\Account\Application\UseCase\Command\DeletePaymentMethod\DeletePaymentMethod;
 use Source\Monetization\Account\Application\UseCase\Command\DeletePaymentMethod\DeletePaymentMethodInterface;
+use Source\Monetization\Account\Application\UseCase\Command\DeletePayoutAccount\DeletePayoutAccount;
+use Source\Monetization\Account\Application\UseCase\Command\DeletePayoutAccount\DeletePayoutAccountInterface;
 use Source\Monetization\Account\Application\UseCase\Command\PrepareCardRegistration\PrepareCardRegistration;
 use Source\Monetization\Account\Application\UseCase\Command\PrepareCardRegistration\PrepareCardRegistrationInterface;
 use Source\Monetization\Account\Application\UseCase\Command\RegisterPaymentMethod\RegisterPaymentMethod;

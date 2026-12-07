@@ -24,7 +24,6 @@ use Source\Monetization\Account\Domain\ValueObject\ConnectedAccountId;
 use Source\Monetization\Account\Domain\ValueObject\ExternalAccountId;
 use Source\Monetization\Account\Domain\ValueObject\ExternalPayoutAccount;
 use Source\Monetization\Account\Domain\ValueObject\MonetizationAccountIdentifier;
-use Source\Monetization\Account\Domain\ValueObject\PayoutAccountIdentifier;
 use Source\Monetization\Account\Domain\ValueObject\PayoutAccountMeta;
 use Source\Monetization\Account\Domain\ValueObject\PayoutAccountStatus;
 use Source\Monetization\Account\Infrastructure\Repository\MonetizationAccountRepository;

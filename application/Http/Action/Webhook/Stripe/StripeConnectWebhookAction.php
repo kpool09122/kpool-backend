@@ -64,6 +64,7 @@ readonly class StripeConnectWebhookAction
                 case 'account.updated':
                     $input = new SyncReceivePayoutCapabilityInput($connectedAccountId);
                     DB::transaction(fn () => $this->syncReceivePayoutCapability->process($input));
+
                     break;
 
                 case 'account.external_account.created':
@@ -72,6 +73,7 @@ readonly class StripeConnectWebhookAction
                         $input = new SyncPayoutAccountInput($connectedAccountId);
                         DB::transaction(fn () => $this->syncPayoutAccount->process($input));
                     }
+
                     break;
 
                 case 'account.external_account.deleted':
@@ -87,6 +89,7 @@ readonly class StripeConnectWebhookAction
                     }
 
                     DB::transaction(fn () => $this->deletePayoutAccount->process($input));
+
                     break;
             }
 

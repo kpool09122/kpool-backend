@@ -45,6 +45,7 @@ readonly class DeletePayoutAccount implements DeletePayoutAccountInterface
                     $payoutAccount->unmarkAsDefault();
                     $this->payoutAccountRepository->save($payoutAccount);
                 }
+
                 continue;
             }
 
