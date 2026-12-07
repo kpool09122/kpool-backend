@@ -13,7 +13,10 @@ use Application\Http\Client\StripeClient\StripeClient;
 use Illuminate\Contracts\Container\BindingResolutionException;
 use Mockery;
 use Mockery\MockInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Log\LoggerInterface;
+use Psr\Log\NullLogger;
+use Source\Monetization\Account\Domain\Exception\PayoutAccountSynchronizationException;
 use Source\Monetization\Account\Domain\Service\ConnectGatewayInterface;
 use Source\Monetization\Account\Domain\ValueObject\ConnectAccountStatus;
 use Source\Monetization\Account\Domain\ValueObject\ConnectedAccountId;
@@ -21,7 +24,10 @@ use Source\Monetization\Account\Infrastructure\Exception\StripeConnectException;
 use Source\Monetization\Account\Infrastructure\Service\ConnectGateway;
 use Source\Shared\Domain\ValueObject\CountryCode;
 use Source\Shared\Domain\ValueObject\Email;
+use Stripe\ApiRequestor;
 use Stripe\Exception\InvalidRequestException;
+use Stripe\HttpClient\ClientInterface;
+use Tests\Helper\PaymentCardFixture;
 use Tests\TestCase;
 
 class ConnectGatewayTest extends TestCase
@@ -283,6 +289,81 @@ class ConnectGatewayTest extends TestCase
         $this->expectException(StripeConnectException::class);
         $this->expectExceptionMessage('Failed to create login link.');
         $gateway->createLoginLink(new ConnectedAccountId('acct_test123456'));
+    }
+
+    public function testBankSnapshotUsesEveryPageAndDropsHolderNamesAndFullNumbers(): void
+    {
+        $original = ApiRequestor::httpClient();
+        $httpClient = PaymentCardFixture::mock(ClientInterface::class);
+        $url = 'https://api.stripe.com/v1/accounts/acct_test123/external_accounts';
+        $httpClient->shouldReceive('request')->once()->withArgs(static function (string $method, string $actualUrl, $headers, $params) use ($url): bool {
+            self::assertSame('get', $method);
+            self::assertSame($url, $actualUrl);
+            self::assertIsArray($params);
+            self::assertSame('bank_account', $params['object']);
+            self::assertSame(100, $params['limit']);
+            self::assertArrayNotHasKey('starting_after', $params);
+
+            return true;
+        })->andReturn([json_encode(['object' => 'list', 'url' => '/v1/accounts/acct_test123/external_accounts', 'has_more' => true, 'data' => [['id' => 'ba_first123', 'object' => 'bank_account', 'bank_name' => 'US Bank', 'last4' => '6789', 'currency' => 'usd', 'country' => 'US', 'default_for_currency' => true, 'account_holder_name' => 'PRIVATE HOLDER', 'account_number' => '123456789']]], JSON_THROW_ON_ERROR), 200, []]);
+        $httpClient->shouldReceive('request')->once()->withArgs(static function (string $method, string $actualUrl, $headers, $params) use ($url): bool {
+            self::assertSame($url, $actualUrl);
+            self::assertIsArray($params);
+            self::assertSame('ba_first123', $params['starting_after']);
+            self::assertSame('bank_account', $params['object']);
+
+            return true;
+        })->andReturn([json_encode(['object' => 'list', 'url' => '/v1/accounts/acct_test123/external_accounts', 'has_more' => false, 'data' => [['id' => 'ba_second123', 'object' => 'bank_account', 'bank_name' => null, 'last4' => '1111', 'currency' => 'eur', 'country' => 'DE', 'default_for_currency' => false]]], JSON_THROW_ON_ERROR), 200, []]);
+        ApiRequestor::setHttpClient($httpClient);
+
+        try {
+            $gateway = new ConnectGateway(new StripeClient('sk_test_fixture'), new NullLogger());
+            $banks = $gateway->getPayoutAccounts(new ConnectedAccountId('acct_test123'));
+            self::assertCount(2, $banks);
+            self::assertSame('usd', $banks[0]->meta->currency());
+            self::assertSame('6789', $banks[0]->meta->last4());
+            self::assertSame('US Bank', $banks[0]->meta->bankName());
+            self::assertSame('US', $banks[0]->meta->country());
+            self::assertNull($banks[0]->meta->accountHolderType());
+            self::assertTrue($banks[0]->isDefault);
+            self::assertSame('eur', $banks[1]->meta->currency());
+            self::assertFalse($banks[1]->isDefault);
+        } finally {
+            ApiRequestor::setHttpClient($original);
+        }
+    }
+
+    /** @return array<string, array{string, int}> */
+    public static function sensitiveProviderFailures(): array
+    {
+        return [
+            'api_error' => ['{"error":{"type":"invalid_request_error","message":"PRIVATE HOLDER 123456789"}}', 400],
+            'invalid_json' => ['PRIVATE HOLDER 123456789', 200],
+        ];
+    }
+
+    #[DataProvider('sensitiveProviderFailures')]
+    public function testBankApiFailureCannotLeakProviderExceptionDetails(string $body, int $status): void
+    {
+        $original = ApiRequestor::httpClient();
+        $httpClient = PaymentCardFixture::mock(ClientInterface::class);
+        $httpClient->shouldReceive('request')->once()->andReturn([$body, $status, []]);
+        ApiRequestor::setHttpClient($httpClient);
+
+        try {
+            $gateway = new ConnectGateway(new StripeClient('sk_test_fixture'), new NullLogger());
+
+            try {
+                $gateway->getPayoutAccounts(new ConnectedAccountId('acct_test123'));
+                self::fail('Expected synchronization failure');
+            } catch (PayoutAccountSynchronizationException $e) {
+                self::assertNull($e->getPrevious());
+                self::assertStringNotContainsString('PRIVATE HOLDER', (string) $e);
+                self::assertStringNotContainsString('123456789', (string) $e);
+            }
+        } finally {
+            ApiRequestor::setHttpClient($original);
+        }
     }
 
     public function testOnboardingLinkNeverAppearsInLogs(): void

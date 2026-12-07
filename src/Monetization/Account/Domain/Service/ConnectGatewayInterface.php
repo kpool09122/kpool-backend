@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Source\Monetization\Account\Domain\Service;
 
+use Source\Monetization\Account\Domain\Exception\PayoutAccountSynchronizationException;
 use Source\Monetization\Account\Domain\ValueObject\ConnectAccountStatus;
 use Source\Monetization\Account\Domain\ValueObject\ConnectedAccountId;
+use Source\Monetization\Account\Domain\ValueObject\ExternalPayoutAccount;
 use Source\Monetization\Account\Infrastructure\Exception\StripeConnectException;
 use Source\Shared\Domain\ValueObject\CountryCode;
 use Source\Shared\Domain\ValueObject\Email;
@@ -36,4 +38,10 @@ interface ConnectGatewayInterface
      * @throws StripeConnectException
      */
     public function getAccountStatus(ConnectedAccountId $accountId): ConnectAccountStatus;
+
+    /**
+     * @return list<ExternalPayoutAccount>
+     * @throws PayoutAccountSynchronizationException
+     */
+    public function getPayoutAccounts(ConnectedAccountId $accountId): array;
 }

@@ -10,7 +10,6 @@
 | パスキー復旧コード/完了、SSO linking の queued mail | default | default | `SQS_QUEUE_URL` | worker tries=3 |
 | CollectVideoLinksJob | default | default | 同上 | tries=1、uniqueFor=2700秒 |
 | ProcessRolePromotionJob | default | default | 同上 | tries=1、対象月 unique、uniqueFor=3600秒 |
-| SyncPayoutAccountJob | webhook | webhook | 同上 | tries=3、backoff=60秒 |
 | ExecuteTransferJob | settlement | settlement | 同上 | tries=3、backoff=60秒 |
 
 その他の招待・問い合わせ・権限通知などの同期 `Mail::send` は従来どおり同期送信である。
