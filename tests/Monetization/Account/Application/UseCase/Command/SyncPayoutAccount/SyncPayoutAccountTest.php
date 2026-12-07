@@ -74,15 +74,23 @@ class SyncPayoutAccountTest extends TestCase
         self::assertFalse($updated->isDefault());
         $deleteUsd = new DeletePayoutAccountInput($input->connectedAccountId(), $usd->externalAccountId);
         DB::transaction(static fn () => $deletePayoutAccount->process($deleteUsd));
-        self::assertSame(PayoutAccountStatus::INACTIVE, $repository->findByExternalAccountId($usd->externalAccountId)?->status());
-        self::assertSame(PayoutAccountStatus::ACTIVE, $repository->findByExternalAccountId($eur->externalAccountId)?->status());
-        self::assertTrue($repository->findByExternalAccountId($eur->externalAccountId)?->isDefault());
+        $deleted = $repository->findByExternalAccountId($usd->externalAccountId);
+        $remaining = $repository->findByExternalAccountId($eur->externalAccountId);
+        self::assertNotNull($deleted);
+        self::assertNotNull($remaining);
+        self::assertSame(PayoutAccountStatus::INACTIVE, $deleted->status());
+        self::assertSame(PayoutAccountStatus::ACTIVE, $remaining->status());
+        self::assertTrue($remaining->isDefault());
         self::assertNull($repository->findByExternalAccountId($stripeOnly->externalAccountId));
 
         DB::transaction(static fn () => $deletePayoutAccount->process($deleteUsd));
         DB::transaction(static fn () => $useCase->process($input));
-        self::assertSame(PayoutAccountStatus::INACTIVE, $repository->findByExternalAccountId($usd->externalAccountId)?->status());
-        self::assertSame(PayoutAccountStatus::ACTIVE, $repository->findByExternalAccountId($eur->externalAccountId)?->status());
+        $deleted = $repository->findByExternalAccountId($usd->externalAccountId);
+        $remaining = $repository->findByExternalAccountId($eur->externalAccountId);
+        self::assertNotNull($deleted);
+        self::assertNotNull($remaining);
+        self::assertSame(PayoutAccountStatus::INACTIVE, $deleted->status());
+        self::assertSame(PayoutAccountStatus::ACTIVE, $remaining->status());
 
         $deleteEur = new DeletePayoutAccountInput($input->connectedAccountId(), $eur->externalAccountId);
         DB::transaction(static fn () => $deletePayoutAccount->process($deleteEur));
