@@ -22,20 +22,11 @@ interface ConnectGatewayInterface
      */
     public function createConnectedAccount(Email $email, CountryCode $countryCode): ConnectedAccountId;
 
-    /**
-     * オンボーディング用のAccount Linkを生成
-     *
-     * @param ConnectedAccountId $accountId
-     * @param string $refreshUrl
-     * @param string $returnUrl
-     * @return string
-     * @throws StripeConnectException
-     */
-    public function createAccountLink(
-        ConnectedAccountId $accountId,
-        string             $refreshUrl,
-        string             $returnUrl
-    ): string;
+    /** @throws StripeConnectException */
+    public function createAccountLink(ConnectedAccountId $accountId): string;
+
+    /** @throws StripeConnectException */
+    public function createLoginLink(ConnectedAccountId $accountId): string;
 
     /**
      * アカウントの検証状態を取得

@@ -6,6 +6,8 @@ namespace Application\Providers\Monetization;
 
 use Illuminate\Support\ServiceProvider;
 use Source\Monetization\Account\Application\Service\CardGatewayInterface;
+use Source\Monetization\Account\Application\UseCase\Command\CreateBankAccountManagementLink\CreateBankAccountManagementLink;
+use Source\Monetization\Account\Application\UseCase\Command\CreateBankAccountManagementLink\CreateBankAccountManagementLinkInterface;
 use Source\Monetization\Account\Application\UseCase\Command\OnboardSeller\OnboardSeller;
 use Source\Monetization\Account\Application\UseCase\Command\OnboardSeller\OnboardSellerInterface;
 use Source\Monetization\Account\Domain\Factory\MonetizationAccountFactoryInterface;
@@ -118,6 +120,7 @@ class DomainServiceProvider extends ServiceProvider
         $this->app->singleton(ConnectGatewayInterface::class, ConnectGateway::class);
         $this->app->singleton(PaymentMethodMetaResolverInterface::class, PaymentMethodMetaResolver::class);
         $this->app->singleton(OnboardSellerInterface::class, OnboardSeller::class);
+        $this->app->singleton(CreateBankAccountManagementLinkInterface::class, CreateBankAccountManagementLink::class);
 
         // Payment
         $this->app->singleton(PaymentFactoryInterface::class, PaymentFactory::class);

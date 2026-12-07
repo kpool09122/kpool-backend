@@ -42,6 +42,7 @@ readonly class StartStepUpWithSocial implements StartStepUpWithSocialInterface
             StepUpReturnDestination::EXTERNAL_CONNECTIONS => '/admin/user/external-connections',
             StepUpReturnDestination::AUTHORIZATION => '/auth/oauth/authorize?stepUp=complete',
             StepUpReturnDestination::PAYMENT_CARDS => '/admin/monetization',
+            StepUpReturnDestination::BANK_ACCOUNTS => '/admin/monetization/bank-accounts',
         };
         $this->stepUpOAuthSessionStorageService->store($state, new StepUpOAuthSession(
             $input->identityIdentifier(),

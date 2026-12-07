@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use Application\Http\Action\Monetization\Account\Command\CreateBankAccountManagementLink\CreateBankAccountManagementLinkAction;
 use Application\Http\Action\Monetization\Account\Command\DeletePaymentMethod\DeletePaymentMethodAction;
+use Application\Http\Action\Monetization\Account\Command\OnboardSeller\OnboardSellerAction;
 use Application\Http\Action\Monetization\Account\Command\PrepareCardRegistration\PrepareCardRegistrationAction;
 use Application\Http\Action\Monetization\Account\Command\RegisterPaymentMethod\RegisterPaymentMethodAction;
 use Application\Http\Action\Monetization\Account\Query\GetPaymentMethod\GetPaymentMethodAction;
@@ -29,6 +31,8 @@ Route::middleware(['auth.api', 'account.active', 'principal.active', 'resolve.ac
 });
 
 Route::middleware(['auth.api', 'account.active', 'principal.active', 'resolve.actor', 'resolve.account', 'resolve.monetization', 'rate-limit:screen,command'])->group(function () {
+    Route::post('/bank-accounts/onboarding-links', OnboardSellerAction::class);
+    Route::post('/bank-accounts/management-links', CreateBankAccountManagementLinkAction::class);
     Route::patch('/principal-groups/members', UpdatePrincipalGroupMembersAction::class);
     Route::post('/payment-methods/setup-intents', PrepareCardRegistrationAction::class);
     Route::post('/payment-methods', RegisterPaymentMethodAction::class);
@@ -36,7 +40,6 @@ Route::middleware(['auth.api', 'account.active', 'principal.active', 'resolve.ac
 });
 
 // Account
-// Disabled by #605: Route::post('/accounts/{monetizationAccountId}/onboard-seller', OnboardSellerAction::class);
 // Disabled by #605: Route::post('/accounts/{monetizationAccountId}/register-payment-method', RegisterPaymentMethodAction::class);
 // Disabled by #605: Route::post('/accounts/sync-payout-account', SyncPayoutAccountAction::class);
 

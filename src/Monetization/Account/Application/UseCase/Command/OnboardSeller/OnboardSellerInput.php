@@ -4,24 +4,29 @@ declare(strict_types=1);
 
 namespace Source\Monetization\Account\Application\UseCase\Command\OnboardSeller;
 
-use Source\Monetization\Account\Domain\ValueObject\MonetizationAccountIdentifier;
+use Source\Monetization\Principal\Domain\ValueObject\PrincipalIdentifier;
+use Source\Shared\Domain\ValueObject\AccountIdentifier;
 use Source\Shared\Domain\ValueObject\CountryCode;
 use Source\Shared\Domain\ValueObject\Email;
 
 readonly class OnboardSellerInput implements OnboardSellerInputPort
 {
     public function __construct(
-        private MonetizationAccountIdentifier $monetizationAccountIdentifier,
+        private AccountIdentifier $accountIdentifier,
+        private PrincipalIdentifier $operatorPrincipalIdentifier,
         private Email $email,
         private CountryCode $countryCode,
-        private string $refreshUrl,
-        private string $returnUrl,
     ) {
     }
 
-    public function monetizationAccountIdentifier(): MonetizationAccountIdentifier
+    public function accountIdentifier(): AccountIdentifier
     {
-        return $this->monetizationAccountIdentifier;
+        return $this->accountIdentifier;
+    }
+
+    public function operatorPrincipalIdentifier(): PrincipalIdentifier
+    {
+        return $this->operatorPrincipalIdentifier;
     }
 
     public function email(): Email
@@ -32,15 +37,5 @@ readonly class OnboardSellerInput implements OnboardSellerInputPort
     public function countryCode(): CountryCode
     {
         return $this->countryCode;
-    }
-
-    public function refreshUrl(): string
-    {
-        return $this->refreshUrl;
-    }
-
-    public function returnUrl(): string
-    {
-        return $this->returnUrl;
     }
 }
