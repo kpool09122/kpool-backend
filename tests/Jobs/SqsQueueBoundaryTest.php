@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Tests\Jobs;
 
 use Application\Jobs\ExecuteTransferJob;
-use Application\Jobs\SyncPayoutAccountJob;
 use Application\Jobs\Wiki\CollectVideoLinksJob;
 use Application\Mail\PasskeyRecoveryCodeMail;
 use Application\Mail\WikiWorkflowMail;
@@ -102,20 +101,19 @@ class SqsQueueBoundaryTest extends TestCase
 
     public function testAllProducersUseTheProvisionedWorkQueue(): void
     {
-        for ($i = 0; $i < 4; $i++) {
+        for ($i = 0; $i < 3; $i++) {
             $this->sdkHandler()->append(new Result(['MessageId' => 'message-' . $i]));
         }
         Mail::to('recipient@example.com')->queue(new PasskeyRecoveryCodeMail(Language::JAPANESE, '123456'));
         CollectVideoLinksJob::dispatch();
-        SyncPayoutAccountJob::dispatch('acct_test', 'ba_test', 'account.external_account.updated');
         ExecuteTransferJob::dispatch(new TransferIdentifier('00000000-0000-7000-8000-000000000001'));
-        self::assertCount(4, $this->commands);
+        self::assertCount(3, $this->commands);
         foreach ($this->commands as $command) {
             self::assertSame('SendMessage', $command->getName());
             self::assertSame(self::URL, $command['QueueUrl']);
         }
-        self::assertIsString($this->commands[3]['MessageBody']);
-        $payload = json_decode($this->commands[3]['MessageBody'], true, flags: JSON_THROW_ON_ERROR);
+        self::assertIsString($this->commands[2]['MessageBody']);
+        $payload = json_decode($this->commands[2]['MessageBody'], true, flags: JSON_THROW_ON_ERROR);
         self::assertIsArray($payload);
         self::assertSame(3, $payload['maxTries']);
         self::assertSame('60', $payload['backoff']);

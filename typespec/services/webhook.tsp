@@ -4,48 +4,21 @@ using TypeSpec.Http;
 @server("/webhook", "Laravel route prefix from bootstrap/app.php.")
 namespace KPool.WebhookApi;
 
-@doc("Response body returned when a Stripe webhook event is accepted for processing.")
-model StripeWebhookAcceptedResponseBody {
-  @doc("Webhook processing result.")
-  status: "accepted";
-}
-
-@doc("Response body returned when a Stripe webhook event is ignored.")
-model StripeWebhookIgnoredResponseBody {
-  @doc("Webhook processing result.")
-  status: "ignored";
-}
-
-@doc("Response body returned when Stripe signature verification fails.")
-model StripeWebhookInvalidSignatureResponseBody {
-  @doc("Error message describing why the webhook was rejected.")
-  error: "Invalid signature";
-}
-
-@doc("200 response for accepted Stripe webhook events.")
-model StripeWebhookAcceptedResponse {
+model StripeWebhookSuccessResponse {
   @statusCode statusCode: 200;
-  @body body: StripeWebhookAcceptedResponseBody;
+  @body body: { status: "accepted" | "ignored"; };
 }
-
-@doc("200 response for ignored Stripe webhook events.")
-model StripeWebhookIgnoredResponse {
-  @statusCode statusCode: 200;
-  @body body: StripeWebhookIgnoredResponseBody;
-}
-
-@doc("400 response for Stripe webhook requests with an invalid signature.")
-model StripeWebhookInvalidSignatureResponse {
+model StripeWebhookInvalidResponse {
   @statusCode statusCode: 400;
-  @body body: StripeWebhookInvalidSignatureResponseBody;
+  @body body: { status: "invalid_event" | "invalid_account"; };
 }
 
-@route("/stripe")
+@route("/stripe/connect")
 interface StripeWebhookOperations {
   @post
-  @doc("Receive Stripe account external account webhook events.")
+  @doc("Verify the Stripe signature and timestamp using the Connect endpoint secret. Process account.updated for payout capability. Bank notifications fetch all current bank accounts from Stripe. Creation and update events write the banks in the current Stripe snapshot. Deletion events deactivate the referenced bank only after it is absent from that snapshot and update any changed defaults on remaining synchronized banks. Duplicate or reordered notifications do not restore deleted banks. Non-bank external accounts and unsupported events do not change bank data. Unmapped connected Accounts are acknowledged without writes. A missing webhook secret returns 500. Bank account retrieval and persistence failures return 500 and roll back the transaction. Never log the webhook payload.")
   receiveStripeWebhook(
     @header("Stripe-Signature") stripeSignature: string,
     @body body: unknown,
-  ): StripeWebhookAcceptedResponse | StripeWebhookIgnoredResponse | StripeWebhookInvalidSignatureResponse;
+  ): StripeWebhookSuccessResponse | StripeWebhookInvalidResponse | KPool.Common.InternalServerErrorProblemResponse;
 }

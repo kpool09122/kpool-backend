@@ -4,72 +4,52 @@ declare(strict_types=1);
 
 namespace Source\Monetization\Account\Application\UseCase\Command\SyncPayoutAccount;
 
-use Source\Monetization\Account\Domain\Exception\MonetizationAccountNotFoundException;
+use Source\Monetization\Account\Domain\Exception\PayoutAccountSynchronizationException;
 use Source\Monetization\Account\Domain\Factory\PayoutAccountFactoryInterface;
 use Source\Monetization\Account\Domain\Repository\MonetizationAccountRepositoryInterface;
 use Source\Monetization\Account\Domain\Repository\PayoutAccountRepositoryInterface;
-use Source\Monetization\Account\Domain\ValueObject\PayoutAccountMeta;
+use Source\Monetization\Account\Domain\Service\ConnectGatewayInterface;
 
 readonly class SyncPayoutAccount implements SyncPayoutAccountInterface
 {
-    private const string EVENT_DELETED = 'account.external_account.deleted';
-
     public function __construct(
         private MonetizationAccountRepositoryInterface $monetizationAccountRepository,
         private PayoutAccountRepositoryInterface $payoutAccountRepository,
         private PayoutAccountFactoryInterface $payoutAccountFactory,
+        private ConnectGatewayInterface $connectGateway,
     ) {
     }
 
-    /**
-     * @throws MonetizationAccountNotFoundException
-     */
+    /** @throws PayoutAccountSynchronizationException */
     public function process(SyncPayoutAccountInputPort $input): void
     {
-        $monetizationAccount = $this->monetizationAccountRepository->findByConnectedAccountId($input->connectedAccountId());
-
-        if ($monetizationAccount === null) {
-            throw new MonetizationAccountNotFoundException($input->connectedAccountId());
-        }
-
-        $existing = $this->payoutAccountRepository->findByExternalAccountId($input->externalAccountId());
-
-        if ($input->eventType() === self::EVENT_DELETED) {
-            if ($existing !== null) {
-                $existing->deactivate();
-                $this->payoutAccountRepository->save($existing);
-            }
-
+        $account = $this->monetizationAccountRepository->findByConnectedAccountId($input->connectedAccountId());
+        if ($account === null) {
             return;
         }
 
-        $payoutAccount = $existing ?? $this->payoutAccountFactory->create(
-            $monetizationAccount->monetizationAccountIdentifier(),
-            $input->externalAccountId(),
-        );
-
-        $meta = new PayoutAccountMeta(
-            bankName: $input->bankName(),
-            last4: $input->last4(),
-            country: $input->country(),
-            currency: $input->currency(),
-            accountHolderType: $input->accountHolderType(),
-        );
-        $payoutAccount->updateMeta($meta);
-
-        if ($input->isDefault()) {
-            $payoutAccount->markAsDefault();
+        $current = $this->connectGateway->getPayoutAccounts($input->connectedAccountId());
+        if ($current === []) {
+            return;
         }
 
-        $default = $this->payoutAccountRepository->findDefaultByMonetizationAccountId(
-            $monetizationAccount->monetizationAccountIdentifier()
-        );
-
-        if ($default === null) {
-            $payoutAccount->markAsDefault();
+        $accountId = $account->monetizationAccountIdentifier();
+        $existing = [];
+        foreach ($this->payoutAccountRepository->findByMonetizationAccountId($accountId) as $payoutAccount) {
+            $existing[(string) $payoutAccount->externalAccountId()] = $payoutAccount;
         }
 
-        $payoutAccount->activate();
-        $this->payoutAccountRepository->save($payoutAccount);
+        foreach ($current as $external) {
+            $payoutAccount = $existing[(string) $external->externalAccountId]
+                ?? $this->payoutAccountFactory->create($accountId, $external->externalAccountId);
+            $payoutAccount->updateMeta($external->meta);
+            if ($external->isDefault) {
+                $payoutAccount->markAsDefault();
+            } else {
+                $payoutAccount->unmarkAsDefault();
+            }
+            $payoutAccount->activate();
+            $this->payoutAccountRepository->save($payoutAccount);
+        }
     }
 }

@@ -9,14 +9,19 @@ use Application\Http\Client\StripeClient\CreateConnectedAccount\CreateConnectedA
 use Application\Http\Client\StripeClient\RetrieveAccount\RetrieveAccountRequest;
 use Application\Http\Client\StripeClient\StripeClient;
 use Psr\Log\LoggerInterface;
+use Source\Monetization\Account\Domain\Exception\PayoutAccountSynchronizationException;
 use Source\Monetization\Account\Domain\Service\ConnectGatewayInterface;
 use Source\Monetization\Account\Domain\ValueObject\ConnectAccountStatus;
 use Source\Monetization\Account\Domain\ValueObject\ConnectedAccountId;
+use Source\Monetization\Account\Domain\ValueObject\ExternalAccountId;
+use Source\Monetization\Account\Domain\ValueObject\ExternalPayoutAccount;
+use Source\Monetization\Account\Domain\ValueObject\PayoutAccountMeta;
 use Source\Monetization\Account\Infrastructure\Exception\StripeConnectException;
 use Source\Shared\Domain\Support\TypedValue;
 use Source\Shared\Domain\ValueObject\CountryCode;
 use Source\Shared\Domain\ValueObject\Email;
 use Stripe\Exception\ApiErrorException;
+use Stripe\Exception\UnexpectedValueException;
 
 readonly class ConnectGateway implements ConnectGatewayInterface
 {
@@ -98,6 +103,29 @@ readonly class ConnectGateway implements ConnectGatewayInterface
             $this->logger->error('Failed to create Stripe Login Link');
 
             throw new StripeConnectException('Failed to create login link.', $e);
+        }
+    }
+
+    /**
+     * @return list<ExternalPayoutAccount>
+     * @throws PayoutAccountSynchronizationException
+     */
+    public function getPayoutAccounts(ConnectedAccountId $accountId): array
+    {
+        try {
+            $result = [];
+            foreach ($this->stripeClient->listBankAccounts((string) $accountId) as $bank) {
+                $result[] = new ExternalPayoutAccount(
+                    new ExternalAccountId($bank->id),
+                    new PayoutAccountMeta(bankName: $bank->bank_name, last4: $bank->last4, country: $bank->country, currency: $bank->currency),
+                    $bank->default_for_currency ?? false,
+                );
+            }
+
+            return $result;
+        } catch (ApiErrorException|UnexpectedValueException) {
+            // Provider exception chains may contain bank details; keep them out of logs and queued failures.
+            throw new PayoutAccountSynchronizationException();
         }
     }
 

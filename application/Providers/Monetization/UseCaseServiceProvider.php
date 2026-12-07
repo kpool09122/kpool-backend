@@ -7,6 +7,8 @@ namespace Application\Providers\Monetization;
 use Illuminate\Support\ServiceProvider;
 use Source\Monetization\Account\Application\UseCase\Command\DeletePaymentMethod\DeletePaymentMethod;
 use Source\Monetization\Account\Application\UseCase\Command\DeletePaymentMethod\DeletePaymentMethodInterface;
+use Source\Monetization\Account\Application\UseCase\Command\DeletePayoutAccount\DeletePayoutAccount;
+use Source\Monetization\Account\Application\UseCase\Command\DeletePayoutAccount\DeletePayoutAccountInterface;
 use Source\Monetization\Account\Application\UseCase\Command\PrepareCardRegistration\PrepareCardRegistration;
 use Source\Monetization\Account\Application\UseCase\Command\PrepareCardRegistration\PrepareCardRegistrationInterface;
 use Source\Monetization\Account\Application\UseCase\Command\RegisterPaymentMethod\RegisterPaymentMethod;
@@ -15,8 +17,10 @@ use Source\Monetization\Account\Application\UseCase\Command\SyncPayoutAccount\Sy
 use Source\Monetization\Account\Application\UseCase\Command\SyncPayoutAccount\SyncPayoutAccountInterface;
 use Source\Monetization\Account\Application\UseCase\Command\SyncReceivePayoutCapability\SyncReceivePayoutCapability;
 use Source\Monetization\Account\Application\UseCase\Command\SyncReceivePayoutCapability\SyncReceivePayoutCapabilityInterface;
+use Source\Monetization\Account\Application\UseCase\Query\GetBankAccounts\GetBankAccountsInterface;
 use Source\Monetization\Account\Application\UseCase\Query\GetPaymentMethod\GetPaymentMethodInterface;
 use Source\Monetization\Account\Application\UseCase\Query\ListPaymentMethods\ListPaymentMethodsInterface;
+use Source\Monetization\Account\Infrastructure\Query\GetBankAccounts;
 use Source\Monetization\Account\Infrastructure\Query\GetPaymentMethod;
 use Source\Monetization\Account\Infrastructure\Query\ListPaymentMethods;
 use Source\Monetization\Application\UseCase\Command\ActivateMonetization\ActivateMonetization;
@@ -46,6 +50,7 @@ class UseCaseServiceProvider extends ServiceProvider
 {
     public function boot(): void
     {
+        $this->app->singleton(GetBankAccountsInterface::class, GetBankAccounts::class);
         $this->app->singleton(PrepareCardRegistrationInterface::class, PrepareCardRegistration::class);
         $this->app->singleton(DeletePaymentMethodInterface::class, DeletePaymentMethod::class);
         $this->app->singleton(ListPaymentMethodsInterface::class, ListPaymentMethods::class);
@@ -61,6 +66,7 @@ class UseCaseServiceProvider extends ServiceProvider
 
         // Account
         $this->app->singleton(RegisterPaymentMethodInterface::class, RegisterPaymentMethod::class);
+        $this->app->singleton(DeletePayoutAccountInterface::class, DeletePayoutAccount::class);
         $this->app->singleton(SyncPayoutAccountInterface::class, SyncPayoutAccount::class);
         $this->app->singleton(SyncReceivePayoutCapabilityInterface::class, SyncReceivePayoutCapability::class);
 

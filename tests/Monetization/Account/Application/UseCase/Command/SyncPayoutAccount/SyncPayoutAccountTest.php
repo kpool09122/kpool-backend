@@ -4,328 +4,204 @@ declare(strict_types=1);
 
 namespace Tests\Monetization\Account\Application\UseCase\Command\SyncPayoutAccount;
 
-use Illuminate\Contracts\Container\BindingResolutionException;
+use Application\Models\Monetization\MonetizationPayoutAccount;
+use Illuminate\Support\Facades\DB;
 use Mockery;
+use PHPUnit\Framework\Attributes\Group;
+use RuntimeException;
+use Source\Monetization\Account\Application\UseCase\Command\DeletePayoutAccount\DeletePayoutAccount;
+use Source\Monetization\Account\Application\UseCase\Command\DeletePayoutAccount\DeletePayoutAccountInput;
+use Source\Monetization\Account\Application\UseCase\Command\SyncPayoutAccount\SyncPayoutAccount;
 use Source\Monetization\Account\Application\UseCase\Command\SyncPayoutAccount\SyncPayoutAccountInput;
-use Source\Monetization\Account\Application\UseCase\Command\SyncPayoutAccount\SyncPayoutAccountInterface;
 use Source\Monetization\Account\Domain\Entity\MonetizationAccount;
 use Source\Monetization\Account\Domain\Entity\PayoutAccount;
-use Source\Monetization\Account\Domain\Exception\MonetizationAccountNotFoundException;
+use Source\Monetization\Account\Domain\Exception\PayoutAccountSynchronizationException;
 use Source\Monetization\Account\Domain\Factory\PayoutAccountFactoryInterface;
 use Source\Monetization\Account\Domain\Repository\MonetizationAccountRepositoryInterface;
 use Source\Monetization\Account\Domain\Repository\PayoutAccountRepositoryInterface;
+use Source\Monetization\Account\Domain\Service\ConnectGatewayInterface;
 use Source\Monetization\Account\Domain\ValueObject\ConnectedAccountId;
 use Source\Monetization\Account\Domain\ValueObject\ExternalAccountId;
+use Source\Monetization\Account\Domain\ValueObject\ExternalPayoutAccount;
 use Source\Monetization\Account\Domain\ValueObject\MonetizationAccountIdentifier;
-use Source\Monetization\Account\Domain\ValueObject\PayoutAccountIdentifier;
+use Source\Monetization\Account\Domain\ValueObject\PayoutAccountMeta;
+use Source\Monetization\Account\Domain\ValueObject\PayoutAccountStatus;
+use Source\Monetization\Account\Infrastructure\Repository\MonetizationAccountRepository;
+use Source\Monetization\Account\Infrastructure\Repository\PayoutAccountRepository;
 use Source\Shared\Domain\ValueObject\AccountIdentifier;
+use Tests\Helper\CreateMonetizationAccount;
+use Tests\Helper\CreatePayoutAccount;
+use Tests\Helper\PaymentCardFixture;
 use Tests\Helper\StrTestHelper;
 use Tests\TestCase;
 
 class SyncPayoutAccountTest extends TestCase
 {
-    private const string EVENT_UPDATED = 'account.external_account.updated';
-    private const string EVENT_DELETED = 'account.external_account.deleted';
-
-    /**
-     * 異常系: MonetizationAccountが見つからない場合は例外をスローすること.
-     *
-     * @throws BindingResolutionException
-     */
-    public function testProcessThrowsWhenMonetizationAccountNotFound(): void
+    #[Group('useDb')]
+    public function testCreationUpdateAndDeletionWriteOnlyTheBanksRelevantToEachEvent(): void
     {
-        $connectedAccountId = 'acct_notfound';
-        $externalAccountId = 'ba_test001';
+        $accountId = new MonetizationAccountIdentifier(StrTestHelper::generateUuid());
+        CreateMonetizationAccount::create((string) $accountId, ['stripe_connected_account_id' => 'acct_test123']);
+        $foreign = StrTestHelper::generateUuid();
+        CreatePayoutAccount::create($foreign);
+        $localOnly = StrTestHelper::generateUuid();
+        CreatePayoutAccount::create($localOnly, ['monetization_account_id' => (string) $accountId]);
+        $usd = new ExternalPayoutAccount(new ExternalAccountId('ba_usd12345'), new PayoutAccountMeta('US Bank', '6789', 'US', 'usd'), true);
+        $eur = new ExternalPayoutAccount(new ExternalAccountId('ba_eur12345'), new PayoutAccountMeta('EU Bank', '1111', 'DE', 'eur'), false);
+        $changed = new ExternalPayoutAccount($usd->externalAccountId, new PayoutAccountMeta('New Bank Name', '6789', 'US', 'usd'), false);
+        $newDefault = new ExternalPayoutAccount($eur->externalAccountId, $eur->meta, true);
+        $stripeOnly = new ExternalPayoutAccount(new ExternalAccountId('ba_jpy12345'), new PayoutAccountMeta('JP Bank', '2222', 'JP', 'jpy'), false);
+        $gateway = PaymentCardFixture::mock(ConnectGatewayInterface::class);
+        $gateway->shouldReceive('getPayoutAccounts')->with(Mockery::on(static fn (ConnectedAccountId $id): bool => (string) $id === 'acct_test123'))->times(7)
+            ->andReturn([$usd, $eur], [$changed, $eur], [$newDefault, $stripeOnly], [$newDefault, $stripeOnly], [$newDefault], [], []);
+        $repository = new PayoutAccountRepository();
+        $accounts = new MonetizationAccountRepository();
+        $factory = $this->app()->make(PayoutAccountFactoryInterface::class);
+        $useCase = new SyncPayoutAccount($accounts, $repository, $factory, $gateway);
+        $deletePayoutAccount = new DeletePayoutAccount($accounts, $repository, $gateway);
+        $input = new SyncPayoutAccountInput(new ConnectedAccountId('acct_test123'));
+        DB::transaction(static fn () => $useCase->process($input));
+        $first = $repository->findByExternalAccountId($usd->externalAccountId);
+        self::assertNotNull($first);
+        $id = (string) $first->payoutAccountIdentifier();
+        self::assertSame('usd', $first->meta()?->currency());
+        self::assertTrue($first->isDefault());
+        DB::transaction(static fn () => $useCase->process($input));
+        $updated = $repository->findByExternalAccountId($usd->externalAccountId);
+        self::assertNotNull($updated);
+        self::assertSame($id, (string) $updated->payoutAccountIdentifier());
+        self::assertSame('New Bank Name', $updated->meta()?->bankName());
+        self::assertFalse($updated->isDefault());
+        $deleteUsd = new DeletePayoutAccountInput($input->connectedAccountId(), $usd->externalAccountId);
+        DB::transaction(static fn () => $deletePayoutAccount->process($deleteUsd));
+        $deleted = $repository->findByExternalAccountId($usd->externalAccountId);
+        $remaining = $repository->findByExternalAccountId($eur->externalAccountId);
+        self::assertNotNull($deleted);
+        self::assertNotNull($remaining);
+        self::assertSame(PayoutAccountStatus::INACTIVE, $deleted->status());
+        self::assertSame(PayoutAccountStatus::ACTIVE, $remaining->status());
+        self::assertTrue($remaining->isDefault());
+        self::assertNull($repository->findByExternalAccountId($stripeOnly->externalAccountId));
 
-        $input = new SyncPayoutAccountInput(new ConnectedAccountId($connectedAccountId), new ExternalAccountId($externalAccountId), self::EVENT_UPDATED);
+        DB::transaction(static fn () => $deletePayoutAccount->process($deleteUsd));
+        DB::transaction(static fn () => $useCase->process($input));
+        $deleted = $repository->findByExternalAccountId($usd->externalAccountId);
+        $remaining = $repository->findByExternalAccountId($eur->externalAccountId);
+        self::assertNotNull($deleted);
+        self::assertNotNull($remaining);
+        self::assertSame(PayoutAccountStatus::INACTIVE, $deleted->status());
+        self::assertSame(PayoutAccountStatus::ACTIVE, $remaining->status());
 
-        $monetizationAccountRepository = Mockery::mock(MonetizationAccountRepositoryInterface::class);
-        $monetizationAccountRepository->shouldReceive('findByConnectedAccountId')
-            ->once()
-            ->withArgs(fn (ConnectedAccountId $id) => (string) $id === $connectedAccountId)
-            ->andReturnNull();
-
-        $payoutAccountRepository = Mockery::mock(PayoutAccountRepositoryInterface::class);
-        $payoutAccountRepository->shouldNotReceive('findByExternalAccountId');
-        $payoutAccountRepository->shouldNotReceive('save');
-
-        $factory = Mockery::mock(PayoutAccountFactoryInterface::class);
-        $factory->shouldNotReceive('create');
-
-        $this->app()->instance(MonetizationAccountRepositoryInterface::class, $monetizationAccountRepository);
-        $this->app()->instance(PayoutAccountRepositoryInterface::class, $payoutAccountRepository);
-        $this->app()->instance(PayoutAccountFactoryInterface::class, $factory);
-
-        $this->expectException(MonetizationAccountNotFoundException::class);
-
-        $useCase = $this->app()->make(SyncPayoutAccountInterface::class);
-        $useCase->process($input);
+        $deleteEur = new DeletePayoutAccountInput($input->connectedAccountId(), $eur->externalAccountId);
+        DB::transaction(static fn () => $deletePayoutAccount->process($deleteEur));
+        DB::transaction(static fn () => $deletePayoutAccount->process($deleteEur));
+        self::assertSame(1, MonetizationPayoutAccount::query()->where('monetization_account_id', (string) $accountId)->where('status', 'active')->count());
+        self::assertSame(3, MonetizationPayoutAccount::query()->where('monetization_account_id', (string) $accountId)->count());
+        self::assertSame('active', MonetizationPayoutAccount::query()->findOrFail($localOnly)->status);
+        self::assertSame('active', MonetizationPayoutAccount::query()->findOrFail($foreign)->status);
     }
 
-    /**
-     * 正常系: 削除イベントかつ既存レコードあり → deactivate() が呼ばれること.
-     *
-     * @throws BindingResolutionException
-     */
-    public function testProcessDeactivatesWhenDeletedEventAndRecordExists(): void
+    public function testUnknownConnectedAccountIsAcknowledgedWithoutCallingProviderOrWriting(): void
     {
-        $connectedAccountId = 'acct_test001';
-        $externalAccountId = 'ba_delete001';
-
-        $input = new SyncPayoutAccountInput(new ConnectedAccountId($connectedAccountId), new ExternalAccountId($externalAccountId), self::EVENT_DELETED);
-
-        $monetizationAccount = $this->createMonetizationAccount($connectedAccountId);
-        $existingPayoutAccount = $this->createPayoutAccount(
-            $monetizationAccount->monetizationAccountIdentifier(),
-            $externalAccountId,
+        $accounts = PaymentCardFixture::mock(MonetizationAccountRepositoryInterface::class);
+        $accounts->shouldReceive('findByConnectedAccountId')->once()->andReturnNull();
+        $useCase = new SyncPayoutAccount(
+            $accounts,
+            PaymentCardFixture::mock(PayoutAccountRepositoryInterface::class),
+            PaymentCardFixture::mock(PayoutAccountFactoryInterface::class),
+            PaymentCardFixture::mock(ConnectGatewayInterface::class),
         );
-
-        $monetizationAccountRepository = Mockery::mock(MonetizationAccountRepositoryInterface::class);
-        $monetizationAccountRepository->shouldReceive('findByConnectedAccountId')
-            ->once()
-            ->andReturn($monetizationAccount);
-
-        $payoutAccountRepository = Mockery::mock(PayoutAccountRepositoryInterface::class);
-        $payoutAccountRepository->shouldReceive('findByExternalAccountId')
-            ->once()
-            ->andReturn($existingPayoutAccount);
-        $payoutAccountRepository->shouldReceive('save')
-            ->once()
-            ->withArgs(fn (PayoutAccount $pa) => $pa->status()->value === 'inactive');
-        $payoutAccountRepository->shouldNotReceive('findDefaultByMonetizationAccountId');
-
-        $factory = Mockery::mock(PayoutAccountFactoryInterface::class);
-        $factory->shouldNotReceive('create');
-
-        $this->app()->instance(MonetizationAccountRepositoryInterface::class, $monetizationAccountRepository);
-        $this->app()->instance(PayoutAccountRepositoryInterface::class, $payoutAccountRepository);
-        $this->app()->instance(PayoutAccountFactoryInterface::class, $factory);
-
-        $useCase = $this->app()->make(SyncPayoutAccountInterface::class);
-        $useCase->process($input);
+        $useCase->process(new SyncPayoutAccountInput(new ConnectedAccountId('acct_unknown123')));
     }
 
-    /**
-     * 正常系: 削除イベントかつ既存レコードなし → 何もしないこと.
-     *
-     * @throws BindingResolutionException
-     */
-    public function testProcessDoesNothingWhenDeletedEventAndNoRecord(): void
+    #[Group('useDb')]
+    public function testFailureAfterAnActualWriteRollsBackAndAllowsRetry(): void
     {
-        $connectedAccountId = 'acct_test002';
-        $externalAccountId = 'ba_notfound';
+        $accountId = new MonetizationAccountIdentifier(StrTestHelper::generateUuid());
+        CreateMonetizationAccount::create((string) $accountId, ['stripe_connected_account_id' => 'acct_test123']);
+        $gateway = PaymentCardFixture::mock(ConnectGatewayInterface::class);
+        $banks = [new ExternalPayoutAccount(new ExternalAccountId('ba_first123'), new PayoutAccountMeta('First', '1111', 'US', 'usd'), true), new ExternalPayoutAccount(new ExternalAccountId('ba_second123'), new PayoutAccountMeta('Second', '2222', 'JP', 'jpy'), true)];
+        $gateway->shouldReceive('getPayoutAccounts')->twice()->andReturn($banks);
+        $concrete = new PayoutAccountRepository();
+        $repository = PaymentCardFixture::mock(PayoutAccountRepositoryInterface::class);
+        $repository->shouldReceive('findByMonetizationAccountId')->once()->andReturn([]);
+        $repository->shouldReceive('save')->once()->ordered()->andReturnUsing(static function (PayoutAccount $account) use ($concrete): void {
+            $concrete->save($account);
+            self::assertSame(1, MonetizationPayoutAccount::query()->count());
+        });
+        $repository->shouldReceive('save')->once()->ordered()->andThrow(new RuntimeException('late write failure'));
+        $input = new SyncPayoutAccountInput(new ConnectedAccountId('acct_test123'));
+        $factory = $this->app()->make(PayoutAccountFactoryInterface::class);
+        $useCase = new SyncPayoutAccount(new MonetizationAccountRepository(), $repository, $factory, $gateway);
 
-        $input = new SyncPayoutAccountInput(new ConnectedAccountId($connectedAccountId), new ExternalAccountId($externalAccountId), self::EVENT_DELETED);
-
-        $monetizationAccount = $this->createMonetizationAccount($connectedAccountId);
-
-        $monetizationAccountRepository = Mockery::mock(MonetizationAccountRepositoryInterface::class);
-        $monetizationAccountRepository->shouldReceive('findByConnectedAccountId')
-            ->once()
-            ->andReturn($monetizationAccount);
-
-        $payoutAccountRepository = Mockery::mock(PayoutAccountRepositoryInterface::class);
-        $payoutAccountRepository->shouldReceive('findByExternalAccountId')
-            ->once()
-            ->andReturnNull();
-        $payoutAccountRepository->shouldNotReceive('save');
-
-        $factory = Mockery::mock(PayoutAccountFactoryInterface::class);
-        $factory->shouldNotReceive('create');
-
-        $this->app()->instance(MonetizationAccountRepositoryInterface::class, $monetizationAccountRepository);
-        $this->app()->instance(PayoutAccountRepositoryInterface::class, $payoutAccountRepository);
-        $this->app()->instance(PayoutAccountFactoryInterface::class, $factory);
-
-        $useCase = $this->app()->make(SyncPayoutAccountInterface::class);
-        $useCase->process($input);
+        try {
+            DB::transaction(static fn () => $useCase->process($input));
+            self::fail('Expected late persistence failure');
+        } catch (RuntimeException $e) {
+            self::assertSame('late write failure', $e->getMessage());
+        }
+        self::assertSame(0, MonetizationPayoutAccount::query()->count());
+        $retry = new SyncPayoutAccount(new MonetizationAccountRepository(), $concrete, $factory, $gateway);
+        DB::transaction(static fn () => $retry->process($input));
+        self::assertSame(2, MonetizationPayoutAccount::query()->where('status', 'active')->count());
     }
 
-    /**
-     * 正常系: 作成イベントで既存レコードなし → 新規レコードが保存されること.
-     *
-     * @throws BindingResolutionException
-     */
-    public function testProcessCreatesNewPayoutAccountWhenNotExists(): void
+    #[Group('useDb')]
+    public function testProviderFailurePreservesExistingMaskedData(): void
     {
-        $connectedAccountId = 'acct_test003';
-        $externalAccountId = 'ba_new00123';
-
-        $input = new SyncPayoutAccountInput(
-            new ConnectedAccountId($connectedAccountId),
-            new ExternalAccountId($externalAccountId),
-            self::EVENT_UPDATED,
-            bankName: 'Test Bank',
-            last4: '6789',
-            country: 'JP',
-            currency: 'jpy',
+        $id = StrTestHelper::generateUuid();
+        CreateMonetizationAccount::create($id, ['stripe_connected_account_id' => 'acct_test123']);
+        $bankId = StrTestHelper::generateUuid();
+        CreatePayoutAccount::create($bankId, ['monetization_account_id' => $id, 'bank_name' => 'Original', 'currency' => 'usd', 'last4' => '6789', 'is_default' => true]);
+        $before = MonetizationPayoutAccount::query()->findOrFail($bankId)->toArray();
+        $gateway = PaymentCardFixture::mock(ConnectGatewayInterface::class);
+        $gateway->shouldReceive('getPayoutAccounts')->once()->andThrow(new PayoutAccountSynchronizationException());
+        $useCase = new SyncPayoutAccount(
+            new MonetizationAccountRepository(),
+            new PayoutAccountRepository(),
+            $this->app()->make(PayoutAccountFactoryInterface::class),
+            $gateway,
         );
 
-        $monetizationAccount = $this->createMonetizationAccount($connectedAccountId);
-        $newPayoutAccount = $this->createPayoutAccount(
-            $monetizationAccount->monetizationAccountIdentifier(),
-            $externalAccountId,
-        );
-
-        $monetizationAccountRepository = Mockery::mock(MonetizationAccountRepositoryInterface::class);
-        $monetizationAccountRepository->shouldReceive('findByConnectedAccountId')
-            ->once()
-            ->andReturn($monetizationAccount);
-
-        $payoutAccountRepository = Mockery::mock(PayoutAccountRepositoryInterface::class);
-        $payoutAccountRepository->shouldReceive('findByExternalAccountId')
-            ->once()
-            ->andReturnNull();
-        $payoutAccountRepository->shouldReceive('findDefaultByMonetizationAccountId')
-            ->once()
-            ->andReturnNull();
-        $payoutAccountRepository->shouldReceive('save')->once();
-
-        $factory = Mockery::mock(PayoutAccountFactoryInterface::class);
-        $factory->shouldReceive('create')
-            ->once()
-            ->andReturn($newPayoutAccount);
-
-        $this->app()->instance(MonetizationAccountRepositoryInterface::class, $monetizationAccountRepository);
-        $this->app()->instance(PayoutAccountRepositoryInterface::class, $payoutAccountRepository);
-        $this->app()->instance(PayoutAccountFactoryInterface::class, $factory);
-
-        $useCase = $this->app()->make(SyncPayoutAccountInterface::class);
-        $useCase->process($input);
+        try {
+            DB::transaction(static fn () => $useCase->process(new SyncPayoutAccountInput(new ConnectedAccountId('acct_test123'))));
+            self::fail('Expected provider failure');
+        } catch (PayoutAccountSynchronizationException) {
+            self::assertSame($before, MonetizationPayoutAccount::query()->findOrFail($bankId)->toArray());
+        }
     }
 
-    /**
-     * 正常系: 作成イベントかつデフォルトなし → markAsDefault() が呼ばれること.
-     *
-     * @throws BindingResolutionException
-     */
-    public function testProcessMarksAsDefaultWhenNoDefaultExists(): void
+    public function testLateUpdateCannotResurrectAnAccountAbsentFromTheCurrentProviderList(): void
     {
-        $connectedAccountId = 'acct_test004';
-        $externalAccountId = 'ba_default001';
-
-        $input = new SyncPayoutAccountInput(
-            new ConnectedAccountId($connectedAccountId),
-            new ExternalAccountId($externalAccountId),
-            self::EVENT_UPDATED,
-            bankName: 'Default Bank',
-            last4: '0000',
-            country: 'JP',
-            currency: 'jpy',
-        );
-
-        $monetizationAccount = $this->createMonetizationAccount($connectedAccountId);
-        $newPayoutAccount = $this->createPayoutAccount(
-            $monetizationAccount->monetizationAccountIdentifier(),
-            $externalAccountId,
-        );
-
-        $monetizationAccountRepository = Mockery::mock(MonetizationAccountRepositoryInterface::class);
-        $monetizationAccountRepository->shouldReceive('findByConnectedAccountId')
-            ->once()
-            ->andReturn($monetizationAccount);
-
-        $payoutAccountRepository = Mockery::mock(PayoutAccountRepositoryInterface::class);
-        $payoutAccountRepository->shouldReceive('findByExternalAccountId')
-            ->once()
-            ->andReturnNull();
-        $payoutAccountRepository->shouldReceive('findDefaultByMonetizationAccountId')
-            ->once()
-            ->andReturnNull();
-        $payoutAccountRepository->shouldReceive('save')
-            ->once()
-            ->withArgs(fn (PayoutAccount $pa) => $pa->isDefault() === true);
-
-        $factory = Mockery::mock(PayoutAccountFactoryInterface::class);
-        $factory->shouldReceive('create')->once()->andReturn($newPayoutAccount);
-
-        $this->app()->instance(MonetizationAccountRepositoryInterface::class, $monetizationAccountRepository);
-        $this->app()->instance(PayoutAccountRepositoryInterface::class, $payoutAccountRepository);
-        $this->app()->instance(PayoutAccountFactoryInterface::class, $factory);
-
-        $useCase = $this->app()->make(SyncPayoutAccountInterface::class);
-        $useCase->process($input);
+        $accountId = new MonetizationAccountIdentifier(StrTestHelper::generateUuid());
+        $connectedId = new ConnectedAccountId('acct_test123');
+        $account = new MonetizationAccount($accountId, new AccountIdentifier(StrTestHelper::generateUuid()), [], null, $connectedId);
+        $accounts = PaymentCardFixture::mock(MonetizationAccountRepositoryInterface::class);
+        $accounts->shouldReceive('findByConnectedAccountId')->once()->with($connectedId)->andReturn($account);
+        $payouts = PaymentCardFixture::mock(PayoutAccountRepositoryInterface::class);
+        $payouts->shouldNotReceive('save');
+        $gateway = PaymentCardFixture::mock(ConnectGatewayInterface::class);
+        $gateway->shouldReceive('getPayoutAccounts')->once()->with($connectedId)->andReturn([]);
+        $factory = PaymentCardFixture::mock(PayoutAccountFactoryInterface::class);
+        $useCase = new SyncPayoutAccount($accounts, $payouts, $factory, $gateway);
+        $useCase->process(new SyncPayoutAccountInput($connectedId));
     }
 
-    /**
-     * 正常系: isDefault=true かつ既存デフォルトありの場合 → markAsDefault() が呼ばれること.
-     *
-     * @throws BindingResolutionException
-     */
-    public function testProcessMarksAsDefaultWhenInputIsDefault(): void
+    public function testDeletionDoesNotWriteWhileTheReferencedBankIsStillListed(): void
     {
-        $connectedAccountId = 'acct_test005';
-        $externalAccountId = 'ba_default002';
+        $accountId = new MonetizationAccountIdentifier(StrTestHelper::generateUuid());
+        $connectedId = new ConnectedAccountId('acct_test123');
+        $externalId = new ExternalAccountId('ba_test123');
+        $account = new MonetizationAccount($accountId, new AccountIdentifier(StrTestHelper::generateUuid()), [], null, $connectedId);
 
-        $input = new SyncPayoutAccountInput(
-            new ConnectedAccountId($connectedAccountId),
-            new ExternalAccountId($externalAccountId),
-            self::EVENT_UPDATED,
-            bankName: 'Default Bank',
-            last4: '1234',
-            country: 'JP',
-            currency: 'jpy',
-            isDefault: true,
-        );
-
-        $monetizationAccount = $this->createMonetizationAccount($connectedAccountId);
-        $newPayoutAccount = $this->createPayoutAccount(
-            $monetizationAccount->monetizationAccountIdentifier(),
-            $externalAccountId,
-        );
-        $existingDefault = $this->createPayoutAccount(
-            $monetizationAccount->monetizationAccountIdentifier(),
-            'ba_existing_default',
-        );
-        $existingDefault->markAsDefault();
-
-        $monetizationAccountRepository = Mockery::mock(MonetizationAccountRepositoryInterface::class);
-        $monetizationAccountRepository->shouldReceive('findByConnectedAccountId')
-            ->once()
-            ->andReturn($monetizationAccount);
-
-        $payoutAccountRepository = Mockery::mock(PayoutAccountRepositoryInterface::class);
-        $payoutAccountRepository->shouldReceive('findByExternalAccountId')
-            ->once()
-            ->andReturnNull();
-        $payoutAccountRepository->shouldReceive('findDefaultByMonetizationAccountId')
-            ->once()
-            ->andReturn($existingDefault);
-        $payoutAccountRepository->shouldReceive('save')
-            ->once()
-            ->withArgs(fn (PayoutAccount $pa) => (string) $pa->externalAccountId() === $externalAccountId
-                && $pa->isDefault() === true);
-
-        $factory = Mockery::mock(PayoutAccountFactoryInterface::class);
-        $factory->shouldReceive('create')->once()->andReturn($newPayoutAccount);
-
-        $this->app()->instance(MonetizationAccountRepositoryInterface::class, $monetizationAccountRepository);
-        $this->app()->instance(PayoutAccountRepositoryInterface::class, $payoutAccountRepository);
-        $this->app()->instance(PayoutAccountFactoryInterface::class, $factory);
-
-        $useCase = $this->app()->make(SyncPayoutAccountInterface::class);
-        $useCase->process($input);
-    }
-
-    private function createMonetizationAccount(string $connectedAccountId): MonetizationAccount
-    {
-        return new MonetizationAccount(
-            new MonetizationAccountIdentifier(StrTestHelper::generateUuid()),
-            new AccountIdentifier(StrTestHelper::generateUuid()),
-            [],
-            null,
-            new ConnectedAccountId($connectedAccountId),
-        );
-    }
-
-    private function createPayoutAccount(
-        MonetizationAccountIdentifier $monetizationAccountId,
-        string $externalAccountId,
-    ): PayoutAccount {
-        return new PayoutAccount(
-            new PayoutAccountIdentifier(StrTestHelper::generateUuid()),
-            $monetizationAccountId,
-            new ExternalAccountId($externalAccountId),
-        );
+        $accounts = PaymentCardFixture::mock(MonetizationAccountRepositoryInterface::class);
+        $accounts->shouldReceive('findByConnectedAccountId')->once()->with($connectedId)->andReturn($account);
+        $gateway = PaymentCardFixture::mock(ConnectGatewayInterface::class);
+        $gateway->shouldReceive('getPayoutAccounts')->once()->with($connectedId)
+            ->andReturn([new ExternalPayoutAccount($externalId, new PayoutAccountMeta(), false)]);
+        $payouts = PaymentCardFixture::mock(PayoutAccountRepositoryInterface::class);
+        $payouts->shouldNotReceive('save');
+        $deletePayoutAccount = new DeletePayoutAccount($accounts, $payouts, $gateway);
+        $deletePayoutAccount->process(new DeletePayoutAccountInput($connectedId, $externalId));
     }
 }

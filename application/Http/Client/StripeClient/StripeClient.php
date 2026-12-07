@@ -20,7 +20,9 @@ use Application\Http\Client\StripeClient\RetrieveAccount\RetrieveAccountRequest;
 use Application\Http\Client\StripeClient\RetrieveAccount\RetrieveAccountResponse;
 use Application\Http\Client\StripeClient\RetrievePaymentMethod\RetrievePaymentMethodRequest;
 use Application\Http\Client\StripeClient\RetrievePaymentMethod\RetrievePaymentMethodResponse;
+use Stripe\BankAccount;
 use Stripe\Exception\ApiErrorException;
+use Stripe\Exception\UnexpectedValueException;
 use Stripe\PaymentMethod;
 use Stripe\SetupIntent;
 use Stripe\StripeClient as BaseStripeClient;
@@ -222,6 +224,24 @@ class StripeClient
     public function createLoginLink(string $accountId): string
     {
         return $this->client()->accounts->createLoginLink($accountId)->url;
+    }
+
+    /**
+     * @return list<BankAccount>
+     * @throws ApiErrorException
+     * @throws UnexpectedValueException
+     */
+    public function listBankAccounts(string $accountId): array
+    {
+        $accounts = [];
+        $page = $this->client()->accounts->allExternalAccounts($accountId, ['object' => 'bank_account', 'limit' => 100]);
+        foreach ($page->autoPagingIterator() as $account) {
+            if ($account instanceof BankAccount) {
+                $accounts[] = $account;
+            }
+        }
+
+        return $accounts;
     }
 
     private function client(): BaseStripeClient

@@ -381,28 +381,6 @@ model RegisterPaymentMethodRequestBody {
   setupIntentIdentifier: string;
 }
 
-@doc("Request body for syncing a payout account webhook payload.")
-model SyncPayoutAccountRequestBody {
-  @doc("Connected account identifier from the payment gateway.")
-  connectedAccountId: string;
-  @doc("External account identifier from the payment gateway.")
-  externalAccountId: string;
-  @doc("Gateway event type.")
-  eventType: string;
-  @doc("Bank name.")
-  bankName?: string | null;
-  @doc("Last four digits of the payout account.")
-  last4?: string | null;
-  @doc("Country code reported by the gateway.")
-  country?: string | null;
-  @doc("Currency reported by the gateway.")
-  currency?: string | null;
-  @doc("Account holder type reported by the gateway.")
-  accountHolderType?: AccountHolderType | null;
-  @doc("Whether the payout account is the default one.")
-  isDefault?: boolean;
-}
-
 @doc("Request body for authorizing a payment.")
 model AuthorizePaymentRequestBody {
   @doc("Order identifier.")
@@ -537,14 +515,31 @@ model SettleRevenueResponse {
   @body body: SettlementResultSummary;
 }
 
-@route("/accounts")
-interface MonetizationAccountOperations {
-  @post
-  @route("/sync-payout-account")
-  @doc("Synchronize payout account data from a gateway event payload.")
-  syncPayoutAccount(
-    @body body: SyncPayoutAccountRequestBody,
-  ): OkEmptyArrayResponse | KPool.Common.UnauthorizedProblemResponse | KPool.Common.NotFoundProblemResponse | KPool.Common.UnprocessableEntityProblemResponse | KPool.Common.InternalServerErrorProblemResponse | KPool.Common.CsrfTokenMismatchProblemResponse | KPool.Common.TooManyRequestsProblemResponse | KPool.Common.ServiceUnavailableProblemResponse;
+model BankAccountSummary {
+  payoutAccountIdentifier: Uuid;
+  bankName: string | null;
+  @maxLength(4) last4: string | null;
+  @doc("Currency code returned by Stripe, without conversion to the platform currency enum.")
+  currency: string | null;
+  @doc("Stripe default_for_currency, not a platform-selected global default.")
+  isDefault: boolean;
+}
+model BankAccounts {
+  @doc("Independently synchronized from Stripe account.updated; registration alone does not enable payouts.")
+  canReceivePayout: boolean;
+  @doc("Active synchronized banks ordered by internal identifier; deleted banks are omitted.")
+  bankAccounts: BankAccountSummary[];
+}
+model GetBankAccountsResponse {
+  @statusCode statusCode: 200;
+  @header cacheControl: "no-store";
+  @body body: BankAccounts;
+}
+@useAuth(SessionCookieAuth)
+interface BankAccountQueries {
+  @get @route("/bank-accounts")
+  @doc("Read masked banks and payout capability for the effective Account. Requires active reachable Principal, bank_account_manage permission, and session-bound recent authentication (401 recent_authentication_required). If there are no active synchronized bank accounts, bankAccounts is empty. No holder name, full bank number or Stripe identifiers are returned. Reads synchronized state only; a Stripe redirect does not complete registration.")
+  getBankAccounts(): GetBankAccountsResponse | UnauthorizedProblemResponse | ForbiddenProblemResponse | TooManyRequestsProblemResponse | InternalServerErrorProblemResponse | ServiceUnavailableProblemResponse;
 }
 
 model PrepareCardRegistrationRequestBody {

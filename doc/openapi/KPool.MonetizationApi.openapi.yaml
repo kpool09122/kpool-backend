@@ -4,73 +4,6 @@ info:
   version: 0.0.0
 tags: []
 paths:
-  /accounts/sync-payout-account:
-    post:
-      operationId: MonetizationAccountOperations_syncPayoutAccount
-      description: Synchronize payout account data from a gateway event payload.
-      parameters: []
-      responses:
-        '200':
-          description: Response returned when a command succeeds without a payload.
-          content:
-            application/json:
-              schema:
-                type: array
-                items: {}
-        '401':
-          description: Access is unauthorized.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
-        '404':
-          description: The server cannot find the requested resource.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
-        '419':
-          description: Client error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
-        '422':
-          description: Client error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
-        '429':
-          description: Client error
-          headers:
-            Retry-After:
-              required: true
-              schema:
-                type: integer
-                format: int32
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
-        '500':
-          description: Server error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
-        '503':
-          description: Service unavailable.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/SyncPayoutAccountRequestBody'
   /activation:
     post:
       operationId: ActivationOperations_activateMonetization
@@ -103,6 +36,63 @@ paths:
                 $ref: '#/components/schemas/KPool.Common.ProblemDetails'
         '419':
           description: Client error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '429':
+          description: Client error
+          headers:
+            Retry-After:
+              required: true
+              schema:
+                type: integer
+                format: int32
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '503':
+          description: Service unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+      security:
+        - SessionCookieAuth: []
+  /bank-accounts:
+    get:
+      operationId: BankAccountQueries_getBankAccounts
+      description: Read masked banks and payout capability for the effective Account. Requires active reachable Principal, bank_account_manage permission, and session-bound recent authentication (401 recent_authentication_required). If there are no active synchronized bank accounts, bankAccounts is empty. No holder name, full bank number or Stripe identifiers are returned. Reads synchronized state only; a Stripe redirect does not complete registration.
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          headers:
+            cache-control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BankAccounts'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '403':
+          description: Access is forbidden.
           content:
             application/json:
               schema:
@@ -1469,6 +1459,45 @@ components:
       allOf:
         - $ref: '#/components/schemas/PaymentSummary'
       description: Authorized payment with payment method display information.
+    BankAccountSummary:
+      type: object
+      required:
+        - payoutAccountIdentifier
+        - bankName
+        - last4
+        - currency
+        - isDefault
+      properties:
+        payoutAccountIdentifier:
+          $ref: '#/components/schemas/KPool.Common.Uuid'
+        bankName:
+          type: string
+          nullable: true
+        last4:
+          type: string
+          nullable: true
+          maxLength: 4
+        currency:
+          type: string
+          nullable: true
+          description: Currency code returned by Stripe, without conversion to the platform currency enum.
+        isDefault:
+          type: boolean
+          description: Stripe default_for_currency, not a platform-selected global default.
+    BankAccounts:
+      type: object
+      required:
+        - canReceivePayout
+        - bankAccounts
+      properties:
+        canReceivePayout:
+          type: boolean
+          description: Independently synchronized from Stripe account.updated; registration alone does not enable payouts.
+        bankAccounts:
+          type: array
+          items:
+            $ref: '#/components/schemas/BankAccountSummary'
+          description: Active synchronized banks ordered by internal identifier; deleted banks are omitted.
     CardRegistrationPreparation:
       type: object
       required:
@@ -2307,47 +2336,6 @@ components:
         - paid
         - failed
       description: Settlement batch status.
-    SyncPayoutAccountRequestBody:
-      type: object
-      required:
-        - connectedAccountId
-        - externalAccountId
-        - eventType
-      properties:
-        connectedAccountId:
-          type: string
-          description: Connected account identifier from the payment gateway.
-        externalAccountId:
-          type: string
-          description: External account identifier from the payment gateway.
-        eventType:
-          type: string
-          description: Gateway event type.
-        bankName:
-          type: string
-          nullable: true
-          description: Bank name.
-        last4:
-          type: string
-          nullable: true
-          description: Last four digits of the payout account.
-        country:
-          type: string
-          nullable: true
-          description: Country code reported by the gateway.
-        currency:
-          type: string
-          nullable: true
-          description: Currency reported by the gateway.
-        accountHolderType:
-          allOf:
-            - $ref: '#/components/schemas/AccountHolderType'
-          nullable: true
-          description: Account holder type reported by the gateway.
-        isDefault:
-          type: boolean
-          description: Whether the payout account is the default one.
-      description: Request body for syncing a payout account webhook payload.
     TransferStatus:
       type: string
       enum:
