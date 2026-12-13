@@ -55,17 +55,36 @@ class StripeClient
     }
 
     /**
-     * @throws ApiErrorException
+     * @return list<string>
+     * @throws ApiErrorException|UnexpectedValueException
      */
+    public function supportedTransferCountries(): array
+    {
+        $client = $this->client();
+        $country = $client->accounts->retrieve()->country;
+        if ($country === null || $country === '') {
+            throw new UnexpectedValueException('Stripe platform country is missing.');
+        }
+
+        return array_values($client->countrySpecs->retrieve($country)->supported_transfer_countries);
+    }
+
+    /** @throws ApiErrorException */
     public function createConnectedAccount(CreateConnectedAccountRequest $request): CreateConnectedAccountResponse
     {
-        $account = $this->client()->accounts->create([
-            'type' => 'express',
-            'country' => $request->country(),
-            'email' => $request->email(),
-            'capabilities' => [
-                'card_payments' => ['requested' => true],
-                'transfers' => ['requested' => true],
+        $account = $this->client()->v2->core->accounts->create([
+            'contact_email' => $request->email(),
+            'identity' => ['country' => strtolower($request->country())],
+            'dashboard' => 'express',
+            'defaults' => [
+                'responsibilities' => [
+                    'fees_collector' => 'application',
+                    'losses_collector' => 'application',
+                ],
+            ],
+            'configuration' => [
+                'merchant' => ['capabilities' => ['card_payments' => ['requested' => true]]],
+                'recipient' => ['capabilities' => ['stripe_balance' => ['stripe_transfers' => ['requested' => true]]]],
             ],
         ]);
 
@@ -79,12 +98,30 @@ class StripeClient
      */
     public function createAccountLink(CreateAccountLinkRequest $request): CreateAccountLinkResponse
     {
-        $accountLink = $this->client()->accountLinks->create([
-            'account' => $request->accountId(),
-            'refresh_url' => $request->refreshUrl(),
-            'return_url' => $request->returnUrl(),
-            'type' => 'account_onboarding',
-        ]);
+        try {
+            $accountLink = $this->client()->v2->core->accountLinks->create([
+                'account' => $request->accountId(),
+                'use_case' => [
+                    'type' => 'account_onboarding',
+                    'account_onboarding' => [
+                        'refresh_url' => $request->refreshUrl(),
+                        'return_url' => $request->returnUrl(),
+                    ],
+                ],
+            ]);
+        } catch (ApiErrorException $exception) {
+            // Existing v1 accounts can only resume onboarding through a v1 Account Link.
+            if ($exception->getStripeCode() !== 'v1_account_instead_of_v2_account') {
+                throw $exception;
+            }
+
+            $accountLink = $this->client()->accountLinks->create([
+                'account' => $request->accountId(),
+                'refresh_url' => $request->refreshUrl(),
+                'return_url' => $request->returnUrl(),
+                'type' => 'account_onboarding',
+            ]);
+        }
 
         return new CreateAccountLinkResponse(
             url: $accountLink->url,

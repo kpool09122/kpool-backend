@@ -16,6 +16,7 @@ use Mockery\MockInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
+use SensitiveParameter;
 use Source\Monetization\Account\Domain\Exception\PayoutAccountSynchronizationException;
 use Source\Monetization\Account\Domain\Service\ConnectGatewayInterface;
 use Source\Monetization\Account\Domain\ValueObject\ConnectAccountStatus;
@@ -32,6 +33,15 @@ use Tests\TestCase;
 
 class ConnectGatewayTest extends TestCase
 {
+    public function testOnboardingCountriesIntersectStripeCountriesAndAppCountryCodes(): void
+    {
+        $stripeClient = PaymentCardFixture::mock(StripeClient::class);
+        $stripeClient->shouldReceive('supportedTransferCountries')->once()->andReturn(['JP', 'CA', 'XX', 'CA']);
+        $gateway = new ConnectGateway($stripeClient, new NullLogger());
+
+        self::assertSame([CountryCode::CANADA, CountryCode::JAPAN], $gateway->supportedOnboardingCountries());
+    }
+
     /**
      * 正常系: createConnectedAccount で Stripe Connected Account が作成されること.
      *
@@ -343,7 +353,7 @@ class ConnectGatewayTest extends TestCase
     }
 
     #[DataProvider('sensitiveProviderFailures')]
-    public function testBankApiFailureCannotLeakProviderExceptionDetails(string $body, int $status): void
+    public function testBankApiFailureCannotLeakProviderExceptionDetails(#[SensitiveParameter] string $body, int $status): void
     {
         $original = ApiRequestor::httpClient();
         $httpClient = PaymentCardFixture::mock(ClientInterface::class);

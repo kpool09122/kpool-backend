@@ -9,7 +9,6 @@ use Source\Monetization\Account\Application\UseCase\Command\OnboardSeller\Onboar
 use Source\Monetization\Principal\Domain\ValueObject\PrincipalIdentifier;
 use Source\Shared\Domain\ValueObject\AccountIdentifier;
 use Source\Shared\Domain\ValueObject\CountryCode;
-use Source\Shared\Domain\ValueObject\Email;
 use Tests\Helper\StrTestHelper;
 
 class OnboardSellerInputTest extends TestCase
@@ -18,12 +17,10 @@ class OnboardSellerInputTest extends TestCase
     {
         $accountIdentifier = new AccountIdentifier(StrTestHelper::generateUuid());
         $operatorPrincipalIdentifier = new PrincipalIdentifier(StrTestHelper::generateUuid());
-        $email = new Email('seller@example.com');
         $countryCode = CountryCode::JAPAN;
-        $input = new OnboardSellerInput($accountIdentifier, $operatorPrincipalIdentifier, $email, $countryCode);
+        $input = new OnboardSellerInput($accountIdentifier, $operatorPrincipalIdentifier, $countryCode);
         self::assertSame($accountIdentifier, $input->accountIdentifier());
         self::assertSame($operatorPrincipalIdentifier, $input->operatorPrincipalIdentifier());
-        self::assertSame($email, $input->email());
         self::assertSame($countryCode, $input->countryCode());
     }
 }

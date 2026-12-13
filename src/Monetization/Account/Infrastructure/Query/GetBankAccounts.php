@@ -14,8 +14,10 @@ use Source\Monetization\Account\Application\UseCase\Query\GetBankAccounts\BankAc
 use Source\Monetization\Account\Application\UseCase\Query\GetBankAccounts\GetBankAccountsInputPort;
 use Source\Monetization\Account\Application\UseCase\Query\GetBankAccounts\GetBankAccountsInterface;
 use Source\Monetization\Account\Application\UseCase\Query\GetBankAccounts\GetBankAccountsOutputPort;
+use Source\Monetization\Account\Domain\Service\ConnectGatewayInterface;
 use Source\Monetization\Account\Domain\ValueObject\Capability;
 use Source\Monetization\Account\Domain\ValueObject\PayoutAccountStatus;
+use Source\Monetization\Account\Infrastructure\Exception\StripeConnectException;
 use Source\Monetization\Principal\Domain\Repository\PrincipalRepositoryInterface;
 use Source\Monetization\Principal\Domain\Service\PolicyEvaluatorInterface;
 use Source\Monetization\Principal\Domain\ValueObject\Action;
@@ -24,6 +26,7 @@ use Source\Monetization\Principal\Domain\ValueObject\Resource;
 use Source\Monetization\Principal\Domain\ValueObject\ResourceType;
 use Source\Monetization\Shared\Domain\Exception\UnauthorizedException;
 use Source\Shared\Domain\Support\TypedValue;
+use Source\Shared\Domain\ValueObject\CountryCode;
 
 readonly class GetBankAccounts implements GetBankAccountsInterface
 {
@@ -32,6 +35,7 @@ readonly class GetBankAccounts implements GetBankAccountsInterface
         private PrincipalReachabilityInterface $principalReachability,
         private PolicyEvaluatorInterface $policyEvaluator,
         private StepUpAuthenticationStorageServiceInterface $stepUpAuthenticationStorageService,
+        private ConnectGatewayInterface $connectGateway,
     ) {
     }
 
@@ -53,7 +57,7 @@ readonly class GetBankAccounts implements GetBankAccountsInterface
 
         $account = MonetizationAccount::query()->select(['id', 'capabilities'])->where('account_id', (string) $input->accountIdentifier())->first();
         if ($account === null) {
-            $output->output(false, []);
+            $output->output(false, [], $this->onboardingCountryCodes());
 
             return;
         }
@@ -65,6 +69,20 @@ readonly class GetBankAccounts implements GetBankAccountsInterface
             ->map(static fn (MonetizationPayoutAccount $bank): BankAccountReadModel => new BankAccountReadModel($bank->id, $bank->bank_name, $bank->last4, $bank->currency, $bank->is_default))->all();
 
         $capabilities = TypedValue::stringArray(json_decode($account->capabilities, true, 512, JSON_THROW_ON_ERROR));
-        $output->output(in_array(Capability::RECEIVE_PAYOUT->value, $capabilities, true), array_values($banks));
+        $output->output(
+            in_array(Capability::RECEIVE_PAYOUT->value, $capabilities, true),
+            array_values($banks),
+            $banks === [] ? $this->onboardingCountryCodes() : null,
+        );
+    }
+
+    /** @return list<string>|null */
+    private function onboardingCountryCodes(): ?array
+    {
+        try {
+            return array_map(static fn (CountryCode $code): string => $code->value, $this->connectGateway->supportedOnboardingCountries());
+        } catch (StripeConnectException) {
+            return null;
+        }
     }
 }

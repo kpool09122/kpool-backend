@@ -15,6 +15,12 @@ use Source\Shared\Domain\ValueObject\Email;
 interface ConnectGatewayInterface
 {
     /**
+     * @return list<CountryCode>
+     * @throws StripeConnectException
+     */
+    public function supportedOnboardingCountries(): array;
+
+    /**
      * 販売者用のStripe Connected Accountを作成
      *
      * @param Email $email

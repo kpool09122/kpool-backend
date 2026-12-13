@@ -31,6 +31,23 @@ readonly class ConnectGateway implements ConnectGatewayInterface
     ) {
     }
 
+    /** @return list<CountryCode> */
+    public function supportedOnboardingCountries(): array
+    {
+        try {
+            $supported = $this->stripeClient->supportedTransferCountries();
+        } catch (ApiErrorException|UnexpectedValueException $e) {
+            $this->logger->warning('Failed to load Stripe Connect transfer countries.');
+
+            throw new StripeConnectException('Failed to load Stripe Connect transfer countries.', previous: $e);
+        }
+
+        return array_values(array_filter(
+            CountryCode::cases(),
+            static fn (CountryCode $country): bool => in_array($country->value, $supported, true),
+        ));
+    }
+
     /**
      * @throws StripeConnectException
      */
