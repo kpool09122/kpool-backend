@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace Source\Monetization\Account\Application\UseCase\Command\OnboardSeller;
 
+use Source\Account\Account\Domain\Repository\AccountRepositoryInterface;
 use Source\Account\Principal\Application\Service\PrincipalReachabilityInterface;
 use Source\Identity\Application\Service\StepUpAuthenticationStorageServiceInterface;
 use Source\Identity\Domain\Exception\StepUpAuthenticationRequiredException;
 use Source\Identity\Domain\ValueObject\StepUpAuthenticationScope;
 use Source\Monetization\Account\Domain\Exception\CapabilityAlreadyGrantedException;
 use Source\Monetization\Account\Domain\Repository\MonetizationAccountRepositoryInterface;
+use Source\Monetization\Account\Domain\Exception\UnsupportedOnboardingCountryException;
 use Source\Monetization\Account\Domain\Service\ConnectGatewayInterface;
 use Source\Monetization\Account\Domain\ValueObject\Capability;
 use Source\Monetization\Account\Infrastructure\Exception\StripeConnectException;
@@ -30,6 +32,7 @@ readonly class OnboardSeller implements OnboardSellerInterface
         private PrincipalReachabilityInterface $principalReachability,
         private PolicyEvaluatorInterface $policyEvaluator,
         private StepUpAuthenticationStorageServiceInterface $stepUpAuthenticationStorageService,
+        private AccountRepositoryInterface $accountRepository,
     ) {
     }
 
@@ -61,8 +64,17 @@ readonly class OnboardSeller implements OnboardSellerInterface
         $stripeConnectedAccountId = $account->stripeConnectedAccountId();
 
         if ($stripeConnectedAccountId === null) {
+            if (! in_array($input->countryCode(), $this->connectGateway->supportedOnboardingCountries(), true)) {
+                throw new UnsupportedOnboardingCountryException();
+            }
+
+            $sellerAccount = $this->accountRepository->findById($account->accountIdentifier());
+            if ($sellerAccount === null) {
+                throw new UnauthorizedException();
+            }
+
             $stripeConnectedAccountId = $this->connectGateway->createConnectedAccount(
-                $input->email(),
+                $sellerAccount->email(),
                 $input->countryCode(),
             );
 

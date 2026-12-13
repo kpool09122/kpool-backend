@@ -11,6 +11,7 @@ use Source\Identity\Domain\Exception\StepUpAuthenticationRequiredException;
 use Source\Identity\Domain\ValueObject\StepUpAuthenticationScope;
 use Source\Monetization\Account\Application\UseCase\Query\GetBankAccounts\GetBankAccountsInput;
 use Source\Monetization\Account\Application\UseCase\Query\GetBankAccounts\GetBankAccountsOutput;
+use Source\Monetization\Account\Domain\Service\ConnectGatewayInterface;
 use Source\Monetization\Account\Infrastructure\Query\GetBankAccounts;
 use Source\Monetization\Principal\Domain\Entity\Principal;
 use Source\Monetization\Principal\Domain\ValueObject\Action;
@@ -19,6 +20,7 @@ use Source\Monetization\Principal\Domain\ValueObject\Resource;
 use Source\Monetization\Principal\Domain\ValueObject\ResourceType;
 use Source\Monetization\Shared\Domain\Exception\UnauthorizedException;
 use Source\Shared\Domain\ValueObject\AccountIdentifier;
+use Source\Shared\Domain\ValueObject\CountryCode;
 use Tests\Helper\CreateAccount;
 use Tests\Helper\CreateMonetizationAccount;
 use Tests\Helper\CreatePayoutAccount;
@@ -50,7 +52,8 @@ class GetBankAccountsTest extends TestCase
         if ($scenario === 'denied') {
             $fixture->policyEvaluator->shouldReceive('evaluate')->once()->andReturnFalse();
         }
-        $query = new GetBankAccounts($fixture->principalRepository, $fixture->principalReachability, $fixture->policyEvaluator, $fixture->stepUpAuthenticationStorageService);
+        $connectGateway = PaymentCardFixture::mock(ConnectGatewayInterface::class);
+        $query = new GetBankAccounts($fixture->principalRepository, $fixture->principalReachability, $fixture->policyEvaluator, $fixture->stepUpAuthenticationStorageService, $connectGateway);
         $this->expectException(UnauthorizedException::class);
         $query->process(new GetBankAccountsInput($fixture->account->accountIdentifier(), $fixture->principalId), new GetBankAccountsOutput());
     }
@@ -63,7 +66,8 @@ class GetBankAccountsTest extends TestCase
         $fixture->principalReachability->shouldReceive('canAccess')->once()->andReturnTrue();
         $fixture->policyEvaluator->shouldReceive('evaluate')->once()->andReturnTrue();
         $fixture->stepUpAuthenticationStorageService->shouldReceive('requireValid')->once()->with($fixture->identityId, StepUpAuthenticationScope::RECENT_AUTHENTICATION)->andThrow(new StepUpAuthenticationRequiredException());
-        $query = new GetBankAccounts($fixture->principalRepository, $fixture->principalReachability, $fixture->policyEvaluator, $fixture->stepUpAuthenticationStorageService);
+        $connectGateway = PaymentCardFixture::mock(ConnectGatewayInterface::class);
+        $query = new GetBankAccounts($fixture->principalRepository, $fixture->principalReachability, $fixture->policyEvaluator, $fixture->stepUpAuthenticationStorageService, $connectGateway);
         $this->expectException(StepUpAuthenticationRequiredException::class);
         $query->process(new GetBankAccountsInput($fixture->account->accountIdentifier(), $fixture->principalId), new GetBankAccountsOutput());
     }
@@ -77,11 +81,13 @@ class GetBankAccountsTest extends TestCase
         $fixture->principalReachability->shouldReceive('canAccess')->twice()->andReturnTrue();
         $fixture->policyEvaluator->shouldReceive('evaluate')->twice()->andReturn(true, false);
         $fixture->allowStepUp();
-        $query = new GetBankAccounts($fixture->principalRepository, $fixture->principalReachability, $fixture->policyEvaluator, $fixture->stepUpAuthenticationStorageService);
+        $connectGateway = PaymentCardFixture::mock(ConnectGatewayInterface::class);
+        $query = new GetBankAccounts($fixture->principalRepository, $fixture->principalReachability, $fixture->policyEvaluator, $fixture->stepUpAuthenticationStorageService, $connectGateway);
+        $connectGateway->shouldReceive('supportedOnboardingCountries')->once()->andReturn([CountryCode::CANADA, CountryCode::JAPAN]);
         $input = new GetBankAccountsInput($fixture->account->accountIdentifier(), $fixture->principalId);
         $output = new GetBankAccountsOutput();
         $query->process($input, $output);
-        self::assertSame(['canReceivePayout' => false, 'bankAccounts' => []], $output->toArray());
+        self::assertSame(['canReceivePayout' => false, 'bankAccounts' => [], 'onboardingCountryCodes' => ['CA', 'JP']], $output->toArray());
         $this->expectException(UnauthorizedException::class);
         $query->process($input, new GetBankAccountsOutput());
     }
@@ -101,7 +107,8 @@ class GetBankAccountsTest extends TestCase
         CreatePayoutAccount::create($id, ['monetization_account_id' => (string) $fixture->accountId, 'bank_name' => 'Test Bank', 'last4' => '6789', 'currency' => 'usd']);
         CreatePayoutAccount::create(StrTestHelper::generateUuid(), ['monetization_account_id' => (string) $fixture->accountId, 'status' => 'inactive']);
         CreatePayoutAccount::create(StrTestHelper::generateUuid());
-        $query = new GetBankAccounts($fixture->principalRepository, $fixture->principalReachability, $fixture->policyEvaluator, $fixture->stepUpAuthenticationStorageService);
+        $connectGateway = PaymentCardFixture::mock(ConnectGatewayInterface::class);
+        $query = new GetBankAccounts($fixture->principalRepository, $fixture->principalReachability, $fixture->policyEvaluator, $fixture->stepUpAuthenticationStorageService, $connectGateway);
         $output = new GetBankAccountsOutput();
         $query->process(new GetBankAccountsInput($fixture->account->accountIdentifier(), $fixture->principalId), $output);
         self::assertSame(['canReceivePayout' => true, 'bankAccounts' => [['payoutAccountIdentifier' => $id, 'bankName' => 'Test Bank', 'last4' => '6789', 'currency' => 'usd', 'isDefault' => false]]], $output->toArray());

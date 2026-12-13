@@ -147,12 +147,9 @@ enum CurrencyCode {
   KRW,
 }
 
-@doc("Country codes accepted by seller onboarding.")
-enum SellerOnboardingCountryCode {
-  JP,
-  KR,
-  US,
-}
+@doc("ISO 3166-1 alpha-2 country code accepted by the app. New connected accounts are only created for countries supported by the Stripe platform.")
+@pattern("^[A-Z]{2}$")
+scalar SellerOnboardingCountryCode extends string;
 
 @doc("Capabilities granted to a monetization account.")
 enum MonetizationCapability {
@@ -368,9 +365,7 @@ model PaidAmountRequestItem {
 
 @doc("Request body for onboarding a seller.")
 model OnboardSellerRequestBody {
-  @doc("Seller email address.")
-  email: string;
-  @doc("Country code used for Stripe onboarding.")
+  @doc("Country code used for Stripe onboarding. The email is taken from the effective K-POOL account.")
   countryCode: SellerOnboardingCountryCode;
 }
 
@@ -529,6 +524,8 @@ model BankAccounts {
   canReceivePayout: boolean;
   @doc("Active synchronized banks ordered by internal identifier; deleted banks are omitted.")
   bankAccounts: BankAccountSummary[];
+  @doc("Countries available for Stripe onboarding, filtered to app country codes. Omitted if no choice is needed or Stripe country availability could not be loaded.")
+  onboardingCountryCodes?: SellerOnboardingCountryCode[];
 }
 model GetBankAccountsResponse {
   @statusCode statusCode: 200;
@@ -538,7 +535,7 @@ model GetBankAccountsResponse {
 @useAuth(SessionCookieAuth)
 interface BankAccountQueries {
   @get @route("/bank-accounts")
-  @doc("Read masked banks and payout capability for the effective Account. Requires active reachable Principal, bank_account_manage permission, and session-bound recent authentication (401 recent_authentication_required). If there are no active synchronized bank accounts, bankAccounts is empty. No holder name, full bank number or Stripe identifiers are returned. Reads synchronized state only; a Stripe redirect does not complete registration.")
+  @doc("Read masked banks and payout capability for the effective Account. Requires active reachable Principal, bank_account_manage permission, and session-bound recent authentication (401 recent_authentication_required). If there are no active synchronized bank accounts, bankAccounts is empty. No holder name, full bank number or Stripe identifiers are returned. Bank account status is read from synchronized state; a Stripe redirect does not complete registration.")
   getBankAccounts(): GetBankAccountsResponse | UnauthorizedProblemResponse | ForbiddenProblemResponse | TooManyRequestsProblemResponse | InternalServerErrorProblemResponse | ServiceUnavailableProblemResponse;
 }
 

@@ -55,8 +55,21 @@ class StripeClient
     }
 
     /**
-     * @throws ApiErrorException
+     * @return list<string>
+     * @throws ApiErrorException|UnexpectedValueException
      */
+    public function supportedTransferCountries(): array
+    {
+        $client = $this->client();
+        $country = $client->accounts->retrieve()->country;
+        if ($country === null || $country === '') {
+            throw new UnexpectedValueException('Stripe platform country is missing.');
+        }
+
+        return array_values($client->countrySpecs->retrieve($country)->supported_transfer_countries);
+    }
+
+    /** @throws ApiErrorException */
     public function createConnectedAccount(CreateConnectedAccountRequest $request): CreateConnectedAccountResponse
     {
         $account = $this->client()->accounts->create([

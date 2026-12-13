@@ -32,6 +32,15 @@ use Tests\TestCase;
 
 class ConnectGatewayTest extends TestCase
 {
+    public function testOnboardingCountriesIntersectStripeCountriesAndAppCountryCodes(): void
+    {
+        $stripeClient = PaymentCardFixture::mock(StripeClient::class);
+        $stripeClient->shouldReceive('supportedTransferCountries')->once()->andReturn(['JP', 'CA', 'XX', 'CA']);
+        $gateway = new ConnectGateway($stripeClient, new NullLogger());
+
+        self::assertSame([CountryCode::CANADA, CountryCode::JAPAN], $gateway->supportedOnboardingCountries());
+    }
+
     /**
      * 正常系: createConnectedAccount で Stripe Connected Account が作成されること.
      *

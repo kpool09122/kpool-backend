@@ -17,6 +17,26 @@ class StripeClientTest extends TestCase
 {
     use MockeryPHPUnitIntegration;
 
+    public function testReadsTransferCountriesFromThePlatformsCountrySpec(): void
+    {
+        $originalHttpClient = ApiRequestor::httpClient();
+        /** @var ClientInterface&MockInterface $httpClient */
+        $httpClient = Mockery::mock(ClientInterface::class);
+        $httpClient->shouldReceive('request')->once()->ordered()
+            ->withArgs(static fn (string $method, string $url): bool => $method === 'get' && $url === 'https://api.stripe.com/v1/account')
+            ->andReturn(['{"id":"acct_platform","object":"account","country":"JP"}', 200, []]);
+        $httpClient->shouldReceive('request')->once()->ordered()
+            ->withArgs(static fn (string $method, string $url): bool => $method === 'get' && $url === 'https://api.stripe.com/v1/country_specs/JP')
+            ->andReturn(['{"id":"JP","object":"country_spec","supported_transfer_countries":["JP","CA"]}', 200, []]);
+        ApiRequestor::setHttpClient($httpClient);
+
+        try {
+            self::assertSame(['JP', 'CA'], (new StripeClient('sk_test_fixture'))->supportedTransferCountries());
+        } finally {
+            ApiRequestor::setHttpClient($originalHttpClient);
+        }
+    }
+
     public function testPaymentIntentUsesEndiveVersionAndSupportedPaymentMethodRestriction(): void
     {
         $originalHttpClient = ApiRequestor::httpClient();

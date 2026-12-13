@@ -7,6 +7,8 @@ namespace Application\Http\Action\Monetization\Account\Command\OnboardSeller;
 use Application\Http\Action\Concerns\ResolvesLanguage;
 use Application\Http\Action\Support\RequestValue;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+use Source\Shared\Domain\ValueObject\CountryCode;
 
 class OnboardSellerRequest extends FormRequest
 {
@@ -18,18 +20,13 @@ class OnboardSellerRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'email' => ['required', 'email'],
-            'countryCode' => ['required', 'string', 'in:JP,KR,US'],
+            'email' => ['missing'],
+            'countryCode' => ['required', 'string', Rule::enum(CountryCode::class)],
             'monetizationAccountId' => ['prohibited'],
             'accountIdentifier' => ['prohibited'],
             'refreshUrl' => ['prohibited'],
             'returnUrl' => ['prohibited'],
         ];
-    }
-
-    public function email(): string
-    {
-        return RequestValue::string($this->input('email'));
     }
 
     public function countryCode(): string
