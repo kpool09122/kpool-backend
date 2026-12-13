@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Http\Client\StripeClient;
 
+use Application\Http\Client\StripeClient\CreateAccountLink\CreateAccountLinkRequest;
+use Application\Http\Client\StripeClient\CreateConnectedAccount\CreateConnectedAccountRequest;
 use Application\Http\Client\StripeClient\CreatePaymentIntent\CreatePaymentIntentRequest;
 use Application\Http\Client\StripeClient\StripeClient;
 use Mockery;
@@ -16,6 +18,81 @@ use Stripe\HttpClient\ClientInterface;
 class StripeClientTest extends TestCase
 {
     use MockeryPHPUnitIntegration;
+
+    public function testCreatesV2ConnectedAccountAndHostedOnboardingLink(): void
+    {
+        $originalHttpClient = ApiRequestor::httpClient();
+        /** @var ClientInterface&MockInterface $httpClient */
+        $httpClient = Mockery::mock(ClientInterface::class);
+        $returnUrl = 'https://front.example.com/admin/monetization/bank-accounts';
+        $httpClient->shouldReceive('request')->once()->ordered()
+            ->withArgs(static fn (string $method, string $url, array $headers, array $params): bool => $method === 'post'
+                && $url === 'https://api.stripe.com/v2/core/accounts'
+                && $params === [
+                    'contact_email' => 'registered@example.com',
+                    'identity' => ['country' => 'jp'],
+                    'dashboard' => 'express',
+                    'defaults' => ['responsibilities' => ['fees_collector' => 'application', 'losses_collector' => 'application']],
+                    'configuration' => [
+                        'merchant' => ['capabilities' => ['card_payments' => ['requested' => true]]],
+                        'recipient' => ['capabilities' => ['stripe_balance' => ['stripe_transfers' => ['requested' => true]]]],
+                    ],
+                ])
+            ->andReturn(['{"id":"acct_v2_fixture","object":"v2.core.account"}', 200, []]);
+        $httpClient->shouldReceive('request')->once()->ordered()
+            ->withArgs(static fn (string $method, string $url, array $headers, array $params): bool => $method === 'post'
+                && $url === 'https://api.stripe.com/v2/core/account_links'
+                && $params === [
+                    'account' => 'acct_v2_fixture',
+                    'use_case' => [
+                        'type' => 'account_onboarding',
+                        'account_onboarding' => ['refresh_url' => $returnUrl, 'return_url' => $returnUrl],
+                    ],
+                ])
+            ->andReturn(['{"object":"v2.core.account_link","url":"https://accounts.stripe.com/r/acct_v2_fixture#alu_fixture"}', 200, []]);
+        ApiRequestor::setHttpClient($httpClient);
+
+        try {
+            $stripeClient = new StripeClient('sk_test_fixture');
+            $account = $stripeClient->createConnectedAccount(new CreateConnectedAccountRequest('registered@example.com', 'JP'));
+            $link = $stripeClient->createAccountLink(new CreateAccountLinkRequest($account->id(), $returnUrl, $returnUrl));
+
+            self::assertSame('acct_v2_fixture', $account->id());
+            self::assertSame('https://accounts.stripe.com/r/acct_v2_fixture#alu_fixture', $link->url());
+        } finally {
+            ApiRequestor::setHttpClient($originalHttpClient);
+        }
+    }
+
+    public function testReissuesOnboardingLinkForExistingV1Account(): void
+    {
+        $originalHttpClient = ApiRequestor::httpClient();
+        /** @var ClientInterface&MockInterface $httpClient */
+        $httpClient = Mockery::mock(ClientInterface::class);
+        $returnUrl = 'https://front.example.com/admin/monetization/bank-accounts';
+        $httpClient->shouldReceive('request')->once()->ordered()
+            ->withArgs(static fn (string $method, string $url): bool => $method === 'post' && $url === 'https://api.stripe.com/v2/core/account_links')
+            ->andReturn(['{"error":{"type":"invalid_request_error","code":"v1_account_instead_of_v2_account","message":"Use v1 Account Links"}}', 400, []]);
+        $httpClient->shouldReceive('request')->once()->ordered()
+            ->withArgs(static fn (string $method, string $url, array $headers, array $params): bool => $method === 'post'
+                && $url === 'https://api.stripe.com/v1/account_links'
+                && $params === [
+                    'account' => 'acct_v1_fixture',
+                    'refresh_url' => $returnUrl,
+                    'return_url' => $returnUrl,
+                    'type' => 'account_onboarding',
+                ])
+            ->andReturn(['{"object":"account_link","url":"https://connect.stripe.com/setup/fixture"}', 200, []]);
+        ApiRequestor::setHttpClient($httpClient);
+
+        try {
+            $stripeClient = new StripeClient('sk_test_fixture');
+            $link = $stripeClient->createAccountLink(new CreateAccountLinkRequest('acct_v1_fixture', $returnUrl, $returnUrl));
+            self::assertSame('https://connect.stripe.com/setup/fixture', $link->url());
+        } finally {
+            ApiRequestor::setHttpClient($originalHttpClient);
+        }
+    }
 
     public function testReadsTransferCountriesFromThePlatformsCountrySpec(): void
     {
