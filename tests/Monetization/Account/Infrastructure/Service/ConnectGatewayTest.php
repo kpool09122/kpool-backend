@@ -16,6 +16,7 @@ use Mockery\MockInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
+use SensitiveParameter;
 use Source\Monetization\Account\Domain\Exception\PayoutAccountSynchronizationException;
 use Source\Monetization\Account\Domain\Service\ConnectGatewayInterface;
 use Source\Monetization\Account\Domain\ValueObject\ConnectAccountStatus;
@@ -352,7 +353,7 @@ class ConnectGatewayTest extends TestCase
     }
 
     #[DataProvider('sensitiveProviderFailures')]
-    public function testBankApiFailureCannotLeakProviderExceptionDetails(string $body, int $status): void
+    public function testBankApiFailureCannotLeakProviderExceptionDetails(#[SensitiveParameter] string $body, int $status): void
     {
         $original = ApiRequestor::httpClient();
         $httpClient = PaymentCardFixture::mock(ClientInterface::class);

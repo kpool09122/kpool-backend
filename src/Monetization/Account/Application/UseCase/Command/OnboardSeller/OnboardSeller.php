@@ -10,8 +10,8 @@ use Source\Identity\Application\Service\StepUpAuthenticationStorageServiceInterf
 use Source\Identity\Domain\Exception\StepUpAuthenticationRequiredException;
 use Source\Identity\Domain\ValueObject\StepUpAuthenticationScope;
 use Source\Monetization\Account\Domain\Exception\CapabilityAlreadyGrantedException;
-use Source\Monetization\Account\Domain\Repository\MonetizationAccountRepositoryInterface;
 use Source\Monetization\Account\Domain\Exception\UnsupportedOnboardingCountryException;
+use Source\Monetization\Account\Domain\Repository\MonetizationAccountRepositoryInterface;
 use Source\Monetization\Account\Domain\Service\ConnectGatewayInterface;
 use Source\Monetization\Account\Domain\ValueObject\Capability;
 use Source\Monetization\Account\Infrastructure\Exception\StripeConnectException;
