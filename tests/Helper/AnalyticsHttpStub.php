@@ -24,9 +24,12 @@ class AnalyticsHttpStub implements ClientInterface
     /** @var array<string, mixed> */
     public array $metadata = ['timeZone' => 'UTC'];
     public int $status = 200;
+    public ?string $propertyMetadataBody = null;
+    public ?string $compatibilityBody = null;
     /** @var list<string> */
     public array $regionalFailureDays = [];
     public bool $empty = false;
+    public bool $emptyTraffic = false;
     public bool $wrongDate = false;
     public bool $paginate = false;
     public bool $paginateRegions = false;
@@ -53,6 +56,20 @@ class AnalyticsHttpStub implements ClientInterface
     {
         $this->requests[] = $request;
         $path = $request->getUri()->getPath();
+        if (str_ends_with($path, '/metadata') && $this->propertyMetadataBody !== null) {
+            return new Response($this->status, [], $this->propertyMetadataBody);
+        }
+        if (str_ends_with($path, ':checkCompatibility') && $this->compatibilityBody !== null) {
+            return new Response($this->status, [], $this->compatibilityBody);
+        }
+        if (str_ends_with($path, '/metadata')) {
+            $names = ['date', 'customEvent:wiki_id', 'eventName', 'hostName', 'pagePath'];
+
+            return new Response($this->status, [], json_encode(['dimensions' => array_map(static fn (string $name): array => ['apiName' => $name], $names), 'metrics' => [['apiName' => 'eventCount']]], JSON_THROW_ON_ERROR));
+        }
+        if (str_ends_with($path, ':checkCompatibility')) {
+            return new Response($this->status, [], json_encode(['dimensionCompatibilities' => [['dimensionMetadata' => ['apiName' => 'date'], 'compatibility' => 'COMPATIBLE'], ['dimensionMetadata' => ['apiName' => 'customEvent:wiki_id'], 'compatibility' => 'COMPATIBLE']], 'metricCompatibilities' => [['metricMetadata' => ['apiName' => 'eventCount'], 'compatibility' => 'COMPATIBLE']]], JSON_THROW_ON_ERROR));
+        }
         if ($request->getMethod() !== 'POST' || ! str_ends_with($path, ':runReport')) {
             throw new RuntimeException('Unexpected Analytics request.');
         }
@@ -87,12 +104,13 @@ class AnalyticsHttpStub implements ClientInterface
             }];
         }
         $row = ['dimensionValues' => $dimensionValues, 'metricValues' => $this->missingMetric ? [] : $metricValues];
-        $rowCount = $this->empty ? 0 : ($paginate ? 2 : 1);
+        $empty = $this->empty || ($this->emptyTraffic && in_array('customEvent:analytics_schema_version', array_column($body['dimensions'], 'name'), true));
+        $rowCount = $empty ? 0 : ($paginate ? 2 : 1);
         if ($this->changingTotal && (int) ($body['offset'] ?? '0') > 0) {
             $rowCount++;
         }
         $data = ['dimensionHeaders' => $body['dimensions'], 'metricHeaders' => $body['metrics'], 'metadata' => $this->metadata, 'rowCount' => $rowCount,
-            'rows' => $this->empty || ($this->emptyContinuation && (int) ($body['offset'] ?? '0') > 0) || (int) ($body['offset'] ?? '0') >= $rowCount ? [] : [$row]];
+            'rows' => $empty || ($this->emptyContinuation && (int) ($body['offset'] ?? '0') > 0) || (int) ($body['offset'] ?? '0') >= $rowCount ? [] : [$row]];
 
         $status = in_array('region', array_column($body['dimensions'], 'name'), true) && in_array($body['dateRanges'][0]['startDate'], $this->regionalFailureDays, true) ? 503 : $this->status;
 

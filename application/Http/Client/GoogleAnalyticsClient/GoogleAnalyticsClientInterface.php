@@ -10,6 +10,11 @@ use Application\Http\Client\GoogleAnalyticsClient\RunReport\RunReportResponse;
 
 interface GoogleAnalyticsClientInterface
 {
+    /** Validate property-specific registered fields and report compatibility before collection.
+     * @throws GoogleAnalyticsRequestFailedException
+     */
+    public function assertCompatible(RunReportRequest $request): void;
+
     /** @throws GoogleAnalyticsRequestFailedException */
     public function runReport(RunReportRequest $request): RunReportResponse;
 }

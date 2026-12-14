@@ -1,0 +1,19 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Source\Analyze\Wiki\Domain\ValueObject;
+
+use InvalidArgumentException;
+use Source\Shared\Application\Service\Uuid\UuidValidator;
+use Source\Shared\Domain\ValueObject\Foundation\StringBaseValue;
+
+final class WikiDailyCollectionIdentifier extends StringBaseValue
+{
+    protected function validate(string $value): void
+    {
+        if (! UuidValidator::isValid($value)) {
+            throw new InvalidArgumentException('Invalid Wiki daily collection identifier.');
+        }
+    }
+}

@@ -15,11 +15,16 @@ use Source\Analyze\Shared\Domain\ValueObject\UtcDate;
 use Source\Analyze\Wiki\Application\Exception\IncompleteDailyMetricsException;
 use Source\Analyze\Wiki\Application\Exception\MetricsFetchFailedException;
 use Source\Analyze\Wiki\Application\Service\DailyMetricsFetchServiceInterface;
+use Source\Analyze\Wiki\Application\Service\DailyTrafficFetchServiceInterface;
 use Source\Analyze\Wiki\Application\Service\WikiDailySummaryDataset;
 use Source\Analyze\Wiki\Application\UseCase\Command\ImportWikiDailySummary\ImportWikiDailySummary;
 use Source\Analyze\Wiki\Application\UseCase\Command\ImportWikiDailySummary\ImportWikiDailySummaryInput;
 use Source\Analyze\Wiki\Application\UseCase\Command\ImportWikiDailySummary\ImportWikiDailySummaryOutput;
+use Source\Analyze\Wiki\Domain\ValueObject\WikiDailyCollectionStatus;
+use Source\Analyze\Wiki\Domain\ValueObject\WikiDailyDataset;
+use Source\Analyze\Wiki\Infrastructure\Factory\WikiDailyCollectionFactory;
 use Source\Analyze\Wiki\Infrastructure\Factory\WikiDailySummaryFactory;
+use Source\Analyze\Wiki\Infrastructure\Repository\WikiDailyCollectionRepository;
 use Source\Analyze\Wiki\Infrastructure\Repository\WikiDailySummaryRepository;
 use Source\Shared\Domain\ValueObject\CountryCode;
 use Source\Shared\Domain\ValueObject\Language;
@@ -48,12 +53,10 @@ class ImportWikiDailySummaryTest extends TestCase
         $usecase = $this->usecase($service);
         $input = new ImportWikiDailySummaryInput($day, $now);
 
-        try {
-            DB::transaction(fn () => $usecase->process($input, new ImportWikiDailySummaryOutput()));
-            self::fail('Expected acquisition failure.');
-        } catch (MetricsFetchFailedException) {
-            self::assertSame(0, SummaryModel::query()->count());
-        }
+        $failedOutput = new ImportWikiDailySummaryOutput();
+        DB::transaction(fn () => $usecase->process($input, $failedOutput));
+        self::assertInstanceOf(MetricsFetchFailedException::class, $failedOutput->failures()['summary']);
+        self::assertSame(0, SummaryModel::query()->count());
         $output = new ImportWikiDailySummaryOutput();
         DB::transaction(fn () => $usecase->process($input, $output));
         self::assertSame(1, $output->summaryCount());
@@ -69,21 +72,22 @@ class ImportWikiDailySummaryTest extends TestCase
         $service = $this->service();
         $service->shouldReceive('fetchSummary')->once()->andThrow(new IncompleteDailyMetricsException());
 
-        try {
-            $this->usecase($service)->process(new ImportWikiDailySummaryInput($day, AnalyzeWikiMetrics::now()), new ImportWikiDailySummaryOutput());
-            self::fail('Expected incomplete acquisition.');
-        } catch (IncompleteDailyMetricsException) {
-            self::assertSame(0, SummaryModel::query()->count());
-        }
+        $output = new ImportWikiDailySummaryOutput();
+        $this->usecase($service)->process(new ImportWikiDailySummaryInput($day, AnalyzeWikiMetrics::now()), $output);
+        self::assertInstanceOf(IncompleteDailyMetricsException::class, $output->failures()['summary']);
+        self::assertSame(0, SummaryModel::query()->count());
     }
 
-    public function testCompleteEmptySnapshotReturnsZeroWithoutPersistingAnything(): void
+    public function testCompleteEmptySnapshotRecordsSuccessWithoutSummaryRows(): void
     {
         $day = new UtcDate('2020-01-01');
         $service = $this->service();
         $service->shouldReceive('fetchSummary')->once()->andReturn(AnalyzeWikiMetrics::dataset($day, [], []));
         $output = new ImportWikiDailySummaryOutput();
         $this->usecase($service)->process(new ImportWikiDailySummaryInput($day, AnalyzeWikiMetrics::now()), $output);
+        $collection = (new WikiDailyCollectionRepository())->find($day, WikiDailyDataset::Summary);
+        self::assertNotNull($collection);
+        self::assertSame(WikiDailyCollectionStatus::Measured, $collection->status());
         self::assertSame(0, $output->summaryCount());
         self::assertSame(0, SummaryModel::query()->count());
     }
@@ -136,6 +140,10 @@ class ImportWikiDailySummaryTest extends TestCase
 
     private function usecase(DailyMetricsFetchServiceInterface $service): ImportWikiDailySummary
     {
-        return new ImportWikiDailySummary(new WikiDailySummaryRepository(), new WikiDailySummaryFactory(new UuidGenerator()), $service);
+        /** @var DailyTrafficFetchServiceInterface&MockInterface $dailyTrafficFetchService */
+        $dailyTrafficFetchService = Mockery::mock(DailyTrafficFetchServiceInterface::class);
+        $dailyTrafficFetchService->shouldReceive('fetch')->andReturn([]);
+
+        return new ImportWikiDailySummary(new WikiDailySummaryRepository(), new WikiDailySummaryFactory(new UuidGenerator()), $service, $dailyTrafficFetchService, new WikiDailyCollectionRepository(), new WikiDailyCollectionFactory(new UuidGenerator()));
     }
 }

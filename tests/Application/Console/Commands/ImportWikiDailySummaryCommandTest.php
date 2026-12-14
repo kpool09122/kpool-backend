@@ -14,16 +14,23 @@ use Mockery;
 use Mockery\MockInterface;
 use Override;
 use PHPUnit\Framework\Attributes\Group;
+use Psr\Log\LoggerInterface;
 use RuntimeException;
 use Source\Analyze\Principal\Domain\ValueObject\PrincipalIdentifier;
 use Source\Analyze\Shared\Domain\ValueObject\ReportingPeriod;
 use Source\Analyze\Shared\Domain\ValueObject\UtcDate;
+use Source\Analyze\Wiki\Application\Exception\IncompleteDailyMetricsException;
 use Source\Analyze\Wiki\Application\Exception\MetricsFetchFailedException;
 use Source\Analyze\Wiki\Application\Service\DailyMetricsFetchServiceInterface;
+use Source\Analyze\Wiki\Application\Service\DailyTrafficFetchServiceInterface;
 use Source\Analyze\Wiki\Application\Service\WikiDailySummaryDataset;
 use Source\Analyze\Wiki\Application\UseCase\Command\ImportWikiDailySummary\ImportWikiDailySummaryInterface;
 use Source\Analyze\Wiki\Application\UseCase\Query\GetWikiDailySummaryReport\GetWikiDailySummaryReportInput;
+use Source\Analyze\Wiki\Domain\ValueObject\WikiDailyCollectionStatus;
+use Source\Analyze\Wiki\Domain\ValueObject\WikiDailyDataset;
+use Source\Analyze\Wiki\Domain\ValueObject\WikiTrafficDirection;
 use Source\Analyze\Wiki\Infrastructure\Query\GetWikiDailySummaryReport;
+use Source\Analyze\Wiki\Infrastructure\Repository\WikiDailyCollectionRepository;
 use Tests\Helper\AnalyzeWikiMetrics;
 use Tests\Helper\CreateAnalyzePrincipal;
 use Tests\TestCase;
@@ -42,6 +49,7 @@ class ImportWikiDailySummaryCommandTest extends TestCase
         Exceptions::fake();
 
         config(['analyze.reimport_days' => 3, 'analyze.max_pages_per_day' => 1000]);
+        $this->mock(DailyTrafficFetchServiceInterface::class)->shouldReceive('fetch')->andReturn([]);
     }
 
     public function testEmptyCompleteImportDoesNotInventMeasurementsWithoutSummaryRows(): void
@@ -63,8 +71,7 @@ class ImportWikiDailySummaryCommandTest extends TestCase
         $service->shouldReceive('fetchSummary')->once()->andThrow(new MetricsFetchFailedException());
         self::assertSame(1, $this->runDay());
         $report = $query->process($input)->views();
-        Exceptions::assertReported(MetricsFetchFailedException::class);
-        Exceptions::assertReportedCount(1);
+        Exceptions::assertNothingReported();
         self::assertSame('not_collected', $report->days()[0]['availability']);
         self::assertNull($report->days()[0]['value']);
         self::assertSame($revision, $report->revision());
@@ -103,8 +110,7 @@ class ImportWikiDailySummaryCommandTest extends TestCase
         self::assertGreaterThan($outside, $inside);
         self::assertSame($row->id, SummaryModel::query()->firstOrFail()->id);
         self::assertSame($row->revision, SummaryModel::query()->firstOrFail()->revision);
-        Exceptions::assertReported(MetricsFetchFailedException::class);
-        Exceptions::assertReportedCount(1);
+        Exceptions::assertNothingReported();
         self::assertSame($before, $query->process($input)->toArray());
         self::assertSame('measured', $query->process($input)->views()->days()[0]['availability']);
         self::assertArrayNotHasKey('attemptedAt', $query->process($input)->views()->days()[0]);
@@ -153,13 +159,45 @@ class ImportWikiDailySummaryCommandTest extends TestCase
             ->withArgs(static fn (UtcDate $day): bool => (string) $day === '2012-02-29')
             ->andThrow($exception);
         self::assertSame(1, Artisan::call('analyze:import-wiki-daily-summary', ['--from' => '2012-02-29', '--to' => '2012-03-01']));
-        Exceptions::assertReported(static fn (MetricsFetchFailedException $reported): bool => $reported === $exception);
-        Exceptions::assertReportedCount(1);
+        self::assertStringContainsString('2012-02-29 missing dataset=summary', Artisan::output());
+        Exceptions::assertNothingReported();
         self::assertSame(['2012-03-01'], SummaryModel::query()->orderBy('day')->pluck('day')->all());
         $this->registerFetchService(['2012-02-29']);
         self::assertSame(0, $this->runDay());
         self::assertSame(['2012-02-29', '2012-03-01'], SummaryModel::query()->orderBy('day')->pluck('day')->all());
-        Exceptions::assertReportedCount(1);
+        Exceptions::assertNothingReported();
+    }
+
+    public function testPartialAcquisitionCommitsSuccessfulDatasetsAndReportsTheMissingDirection(): void
+    {
+        $exception = new IncompleteDailyMetricsException();
+        $this->mock(LoggerInterface::class)
+            ->shouldReceive('warning')
+            ->once()
+            ->with('Wiki daily dataset acquisition failed.', [
+                'day' => '2012-02-29',
+                'dataset' => 'inbound',
+                'exception' => $exception,
+            ]);
+        $traffic = Mockery::mock(DailyTrafficFetchServiceInterface::class);
+        $traffic->shouldReceive('fetch')->once()
+            ->withArgs(static fn (UtcDate $day, DateTimeImmutable $now, int $maxPages, WikiTrafficDirection $dataset): bool => $dataset === WikiTrafficDirection::Inbound)
+            ->andThrow($exception);
+        $traffic->shouldReceive('fetch')->once()
+            ->withArgs(static fn (UtcDate $day, DateTimeImmutable $now, int $maxPages, WikiTrafficDirection $dataset): bool => $dataset === WikiTrafficDirection::Outbound)
+            ->andReturn([]);
+        $this->app()->instance(DailyTrafficFetchServiceInterface::class, $traffic);
+        $this->registerFetchService(['2012-02-29'], '9');
+
+        self::assertSame(1, $this->runDay());
+
+        self::assertSame('9.000000000', SummaryModel::query()->firstOrFail()->views);
+        self::assertStringContainsString('2012-02-29 missing dataset=inbound', Artisan::output());
+        Exceptions::assertNothingReported();
+        $day = new UtcDate('2012-02-29');
+        $repository = new WikiDailyCollectionRepository();
+        self::assertSame(WikiDailyCollectionStatus::Missing, $repository->find($day, WikiDailyDataset::Inbound)?->status());
+        self::assertSame(WikiDailyCollectionStatus::NotCollected, $repository->find($day, WikiDailyDataset::Outbound)?->status());
     }
 
     public function testDefaultWindowEndsAtUtcDMinusThree(): void

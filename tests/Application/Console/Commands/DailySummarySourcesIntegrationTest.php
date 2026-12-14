@@ -18,8 +18,14 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use Source\Analyze\App\Application\Service\RegisteredIdentityCountQueryServiceInterface;
 use Source\Analyze\App\Infrastructure\Service\RegisteredIdentityCountQueryService;
+use Source\Analyze\Shared\Domain\ValueObject\UtcDate;
 use Source\Analyze\Shared\Infrastructure\Client\MockGoogleAnalyticsClient;
 use Source\Analyze\Wiki\Application\Service\DailyWikiOperationsQueryServiceInterface;
+use Source\Analyze\Wiki\Domain\ValueObject\WikiDailyCollectionStatus;
+use Source\Analyze\Wiki\Domain\ValueObject\WikiDailyDataset;
+use Source\Analyze\Wiki\Domain\ValueObject\WikiTrafficDirection;
+use Source\Analyze\Wiki\Infrastructure\Repository\WikiDailyCollectionRepository;
+use Source\Analyze\Wiki\Infrastructure\Service\DailyTrafficFetchService;
 use Source\Analyze\Wiki\Infrastructure\Service\DailyWikiOperationsQueryService;
 use Tests\Helper\AnalyticsHttpStub;
 use Tests\Helper\AnalyzeSourceRecords;
@@ -102,6 +108,16 @@ class DailySummarySourcesIntegrationTest extends TestCase
     {
         $this->app()->instance('env', 'production');
         $http = new AnalyticsHttpStub();
+        $http->emptyTraffic = true;
+        $dimensions = array_values(array_unique([...DailyTrafficFetchService::INBOUND, ...DailyTrafficFetchService::OUTBOUND, 'hostName', 'pagePath', 'eventName']));
+        $http->propertyMetadataBody = json_encode([
+            'dimensions' => array_map(static fn (string $name): array => ['apiName' => $name], $dimensions),
+            'metrics' => [['apiName' => 'eventCount']],
+        ], JSON_THROW_ON_ERROR);
+        $http->compatibilityBody = json_encode([
+            'dimensionCompatibilities' => array_map(static fn (string $name): array => ['dimensionMetadata' => ['apiName' => $name], 'compatibility' => 'COMPATIBLE'], $dimensions),
+            'metricCompatibilities' => [['metricMetadata' => ['apiName' => 'eventCount'], 'compatibility' => 'COMPATIBLE']],
+        ], JSON_THROW_ON_ERROR);
         $this->app()->instance(GoogleAnalyticsClientInterface::class, $http->client());
         $identity = new Identity();
         $identity->forceFill(['id' => StrTestHelper::generateUuid(), 'identity_name' => 'test', 'email' => 'test@example.test', 'language' => 'ja', 'created_at' => '2019-01-01', 'updated_at' => '2019-01-01'])->save();
@@ -115,11 +131,19 @@ class DailySummarySourcesIntegrationTest extends TestCase
         self::assertSame('120.000000000', WikiDailySummary::query()->where('country', 'JP')->firstOrFail()->views);
         self::assertSame('0.000000000', WikiDailySummary::query()->where('country', 'US')->firstOrFail()->views);
         self::assertSame('1.000000000', WikiDailySummary::query()->where('country', 'US')->firstOrFail()->publications);
-        self::assertCount(9, $http->requests);
+        self::assertCount(15, $http->requests);
+        $day = new UtcDate('2020-01-01');
+        $trafficRepository = new WikiDailyCollectionRepository();
+        foreach (WikiTrafficDirection::cases() as $direction) {
+            self::assertSame(WikiDailyCollectionStatus::NotCollected, $trafficRepository->find($day, WikiDailyDataset::from($direction->value))?->status());
+        }
         $before = WikiDailySummary::query()->orderBy('id')->get()->toArray();
         $http->status = 429;
         self::assertSame(1, Artisan::call('analyze:import-wiki-daily-summary', ['--from' => '2020-01-01','--to' => '2020-01-01']));
         self::assertSame($before, WikiDailySummary::query()->orderBy('id')->get()->toArray());
+        foreach (WikiTrafficDirection::cases() as $direction) {
+            self::assertSame(WikiDailyCollectionStatus::Missing, $trafficRepository->find($day, WikiDailyDataset::from($direction->value))?->status());
+        }
         $http->status = 200;
         $http->metadata = ['timeZone' => 'UTC', 'subjectToThresholding' => true];
         self::assertSame(1, Artisan::call('analyze:import-wiki-daily-summary', ['--from' => '2020-01-01', '--to' => '2020-01-01']));

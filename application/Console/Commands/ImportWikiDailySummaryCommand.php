@@ -8,11 +8,13 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
+use Psr\Log\LoggerInterface;
 use Source\Analyze\Shared\Domain\ValueObject\ReportingPeriod;
 use Source\Analyze\Shared\Domain\ValueObject\UtcDate;
 use Source\Analyze\Wiki\Application\UseCase\Command\ImportWikiDailySummary\ImportWikiDailySummaryInput;
 use Source\Analyze\Wiki\Application\UseCase\Command\ImportWikiDailySummary\ImportWikiDailySummaryInterface;
 use Source\Analyze\Wiki\Application\UseCase\Command\ImportWikiDailySummary\ImportWikiDailySummaryOutput;
+use Source\Analyze\Wiki\Domain\ValueObject\WikiDailyDataset;
 use Throwable;
 
 class ImportWikiDailySummaryCommand extends Command
@@ -21,7 +23,7 @@ class ImportWikiDailySummaryCommand extends Command
 
     protected $description = 'Import and atomically publish completed daily Wiki summaries';
 
-    public function handle(ImportWikiDailySummaryInterface $importWikiDailySummary): int
+    public function handle(ImportWikiDailySummaryInterface $importWikiDailySummary, LoggerInterface $logger): int
     {
         try {
             $now = Carbon::now('UTC')->toDateTimeImmutable();
@@ -45,7 +47,19 @@ class ImportWikiDailySummaryCommand extends Command
                     DB::transaction(function () use ($importWikiDailySummary, $day, $maxPages, $output): void {
                         $importWikiDailySummary->process(new ImportWikiDailySummaryInput($day, Carbon::now('UTC')->toDateTimeImmutable(), $maxPages), $output);
                     });
-                    $this->line($day . ' complete summaries=' . $output->summaryCount());
+                    $failures = $output->failures();
+                    if (! isset($failures[WikiDailyDataset::Summary->value])) {
+                        $this->line($day . ' complete summaries=' . $output->summaryCount());
+                    }
+                    foreach ($failures as $dataset => $exception) {
+                        $logger->warning('Wiki daily dataset acquisition failed.', [
+                            'day' => (string) $day,
+                            'dataset' => $dataset,
+                            'exception' => $exception,
+                        ]);
+                        $this->error($day . ' missing dataset=' . $dataset);
+                        $failed = true;
+                    }
                 } catch (Throwable $exception) {
                     report($exception);
                     $this->error($day . ' summary import failed; published values retained.');
