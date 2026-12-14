@@ -100,12 +100,13 @@ readonly class McpAuthorizationService implements AuthorizationConnectionService
         if (is_string($parameters['state'] ?? null)) {
             $authorization->setState($parameters['state']);
         }
+        $userIdentifier = (string) $context->connection->identityIdentifier();
         $context->requireConnection(
-            (string) $context->connection->identityIdentifier(),
+            $userIdentifier,
             $authorization->getClient()->getIdentifier(),
             array_map(static fn ($scope): string => $scope->getIdentifier(), $authorization->getScopes()),
         );
-        $authorization->setUser(new User((string) $context->connection->identityIdentifier() ?: throw OAuthServerException::invalidGrant()));
+        $authorization->setUser(new User($userIdentifier ?: throw OAuthServerException::invalidGrant()));
         $authorization->setAuthorizationApproved(true);
 
         return $server->completeAuthorizationRequest($authorization, new Response());
