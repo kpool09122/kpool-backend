@@ -16,6 +16,7 @@ use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use RuntimeException;
 use Source\Analyze\Shared\Infrastructure\Client\MockGoogleAnalyticsClient;
+use Source\Analyze\Wiki\Infrastructure\Service\DailyTrafficFetchService;
 
 class AnalyticsHttpStub implements ClientInterface
 {
@@ -29,7 +30,7 @@ class AnalyticsHttpStub implements ClientInterface
     /** @var list<string> */
     public array $regionalFailureDays = [];
     public bool $empty = false;
-    public bool $emptyTraffic = false;
+    private bool $emptyTraffic = false;
     public bool $wrongDate = false;
     public bool $paginate = false;
     public bool $paginateRegions = false;
@@ -41,6 +42,20 @@ class AnalyticsHttpStub implements ClientInterface
     public array $dimensionOverrides = [];
     /** @var array<string, string> */
     public array $metricOverrides = [];
+
+    public function returnEmptyTrafficReports(): void
+    {
+        $this->emptyTraffic = true;
+        $dimensions = array_values(array_unique([...DailyTrafficFetchService::INBOUND, ...DailyTrafficFetchService::OUTBOUND, 'hostName', 'pagePath', 'eventName']));
+        $this->propertyMetadataBody = json_encode([
+            'dimensions' => array_map(static fn (string $name): array => ['apiName' => $name], $dimensions),
+            'metrics' => [['apiName' => 'eventCount']],
+        ], JSON_THROW_ON_ERROR);
+        $this->compatibilityBody = json_encode([
+            'dimensionCompatibilities' => array_map(static fn (string $name): array => ['dimensionMetadata' => ['apiName' => $name], 'compatibility' => 'COMPATIBLE'], $dimensions),
+            'metricCompatibilities' => [['metricMetadata' => ['apiName' => 'eventCount'], 'compatibility' => 'COMPATIBLE']],
+        ], JSON_THROW_ON_ERROR);
+    }
 
     public function client(): GoogleAnalyticsClient
     {

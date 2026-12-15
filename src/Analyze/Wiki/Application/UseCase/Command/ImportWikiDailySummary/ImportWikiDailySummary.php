@@ -41,18 +41,16 @@ readonly class ImportWikiDailySummary implements ImportWikiDailySummaryInterface
         $now = $input->now();
         $maxPages = $input->maxPages();
 
-        $summaryCollection = $this->wikiDailyCollectionRepository->find($day, WikiDailyDataset::Summary)
-            ?? $this->wikiDailyCollectionFactory->create($day, WikiDailyDataset::Summary);
-
         try {
             $summaryDataset = $this->dailyMetricsFetchService->fetchSummary($day, $now, $maxPages);
         } catch (IncompleteDailyMetricsException|MetricsFetchFailedException|InvalidDailySummaryException|MetricDefinitionMismatchException $exception) {
             $summaryDataset = null;
-            $summaryCollection->markMissing();
             $output->recordMissing(WikiDailyDataset::Summary, $exception);
         }
 
         if ($summaryDataset !== null) {
+            $summaryCollection = $this->wikiDailyCollectionRepository->find($day, WikiDailyDataset::Summary)
+                ?? $this->wikiDailyCollectionFactory->create($day, WikiDailyDataset::Summary);
             $summaryCount = 0;
             foreach ($this->wikiDailySummaryRepository->findAllByDay($day) as $summary) {
                 $data = $summaryDataset->removeFor($summary) ?? $summaryDataset->zeroFor($summary);
@@ -80,17 +78,16 @@ readonly class ImportWikiDailySummary implements ImportWikiDailySummaryInterface
             }
             $output->setSummaryCount($summaryCount);
             $summaryCollection->recordSummary($now);
+            $this->wikiDailyCollectionRepository->save($summaryCollection);
         }
-        $this->wikiDailyCollectionRepository->save($summaryCollection);
 
         // Fetch both directions before filling zeros, since a Wiki may appear in only one direction.
         $trafficToSave = [];
         $knownWikis = [];
         foreach (WikiTrafficDirection::cases() as $direction) {
             $dataset = WikiDailyDataset::from($direction->value);
-            $collection = $this->wikiDailyCollectionRepository->find($day, $dataset)
-                ?? $this->wikiDailyCollectionFactory->create($day, $dataset);
-            $previous = $collection->lastConfirmed();
+            $collection = $this->wikiDailyCollectionRepository->find($day, $dataset);
+            $previous = $collection?->lastConfirmed();
             foreach ($previous->traffic ?? [] as $row) {
                 $knownWikis[(string) $row->wikiIdentifier] = $row->wikiIdentifier;
             }
@@ -98,12 +95,11 @@ readonly class ImportWikiDailySummary implements ImportWikiDailySummaryInterface
             try {
                 $traffic = $this->dailyTrafficFetchService->fetch($day, $now, $maxPages, $direction);
             } catch (IncompleteDailyMetricsException $exception) {
-                $collection->markMissing();
-                $this->wikiDailyCollectionRepository->save($collection);
                 $output->recordMissing($dataset, $exception);
 
                 continue;
             }
+            $collection ??= $this->wikiDailyCollectionFactory->create($day, $dataset);
             if ($traffic === []) {
                 $collection->markUnmeasured();
                 $this->wikiDailyCollectionRepository->save($collection);

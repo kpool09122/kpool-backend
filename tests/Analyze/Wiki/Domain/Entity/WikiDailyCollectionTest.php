@@ -9,7 +9,6 @@ use PHPUnit\Framework\TestCase;
 use Source\Analyze\Shared\Domain\ValueObject\UtcDate;
 use Source\Analyze\Wiki\Domain\Entity\WikiDailyCollection;
 use Source\Analyze\Wiki\Domain\ValueObject\WikiDailyCollectionIdentifier;
-use Source\Analyze\Wiki\Domain\ValueObject\WikiDailyCollectionStatus;
 use Source\Analyze\Wiki\Domain\ValueObject\WikiDailyDataset;
 use Source\Analyze\Wiki\Domain\ValueObject\WikiDailyTrafficSnapshot;
 use Source\Analyze\Wiki\Domain\ValueObject\WikiTrafficDirection;
@@ -21,36 +20,30 @@ class WikiDailyCollectionTest extends TestCase
     {
         $collection = $this->collection(WikiDailyDataset::Inbound);
         $identifier = $collection->identifier;
-        self::assertSame(WikiDailyCollectionStatus::NotCollected, $collection->status());
+        self::assertFalse($collection->isMeasured());
         self::assertNull($collection->lastConfirmed());
 
         $snapshot = new WikiDailyTrafficSnapshot($collection->day, WikiTrafficDirection::Inbound, AnalyzeWikiMetrics::now(), []);
         $collection->recordTraffic($snapshot);
-        self::assertSame(WikiDailyCollectionStatus::Measured, $collection->status());
+        self::assertTrue($collection->isMeasured());
         self::assertSame($snapshot, $collection->current());
 
         $collection->markUnmeasured();
-        self::assertSame(WikiDailyCollectionStatus::NotCollected, $collection->status());
+        self::assertFalse($collection->isMeasured());
         self::assertNull($collection->current());
         self::assertSame($snapshot, $collection->lastConfirmed());
 
-        $collection->markMissing();
-        self::assertSame(WikiDailyCollectionStatus::Missing, $collection->status());
-        self::assertNull($collection->current());
-        self::assertSame($snapshot, $collection->lastConfirmed());
         self::assertSame($identifier, $collection->identifier);
     }
 
-    public function testMissingSummaryKeepsPreviousCollectionTimeAndIdentity(): void
+    public function testSummaryRecordsCollectionTimeAndIdentity(): void
     {
         $collection = $this->collection(WikiDailyDataset::Summary);
         $identifier = $collection->identifier;
         $now = AnalyzeWikiMetrics::now();
         $collection->recordSummary($now);
-        self::assertSame(WikiDailyCollectionStatus::Measured, $collection->status());
+        self::assertTrue($collection->isMeasured());
 
-        $collection->markMissing();
-        self::assertSame(WikiDailyCollectionStatus::Missing, $collection->status());
         self::assertSame($now, $collection->lastCollectedAt());
         self::assertSame($identifier, $collection->identifier);
     }

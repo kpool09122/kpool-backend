@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property string $id
  * @property string $day
  * @property string $dataset
- * @property string $status
+ * @property bool $measured
  * @property CarbonImmutable|null $collected_at
  * @property string|null $classification_version
  * @property string|null $schema_version
@@ -27,6 +27,6 @@ class WikiDailyCollection extends Model
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['collected_at' => 'immutable_datetime'];
+        return ['measured' => 'boolean', 'collected_at' => 'immutable_datetime'];
     }
 }

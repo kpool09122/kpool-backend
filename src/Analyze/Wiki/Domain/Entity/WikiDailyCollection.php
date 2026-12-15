@@ -8,7 +8,6 @@ use DateTimeImmutable;
 use InvalidArgumentException;
 use Source\Analyze\Shared\Domain\ValueObject\UtcDate;
 use Source\Analyze\Wiki\Domain\ValueObject\WikiDailyCollectionIdentifier;
-use Source\Analyze\Wiki\Domain\ValueObject\WikiDailyCollectionStatus;
 use Source\Analyze\Wiki\Domain\ValueObject\WikiDailyDataset;
 use Source\Analyze\Wiki\Domain\ValueObject\WikiDailyTrafficSnapshot;
 
@@ -18,11 +17,11 @@ final class WikiDailyCollection
         public readonly WikiDailyCollectionIdentifier $identifier,
         public readonly UtcDate $day,
         public readonly WikiDailyDataset $dataset,
-        private WikiDailyCollectionStatus $status = WikiDailyCollectionStatus::NotCollected,
+        private bool $measured = false,
         private ?DateTimeImmutable $lastCollectedAt = null,
         private ?WikiDailyTrafficSnapshot $lastConfirmed = null,
     ) {
-        if ($status === WikiDailyCollectionStatus::Measured && $lastCollectedAt === null) {
+        if ($measured && $lastCollectedAt === null) {
             throw new InvalidArgumentException('A measured collection requires a collection timestamp.');
         }
         if ($lastConfirmed !== null) {
@@ -40,31 +39,26 @@ final class WikiDailyCollection
         if ($this->dataset !== WikiDailyDataset::Summary) {
             throw new InvalidArgumentException('This collection is for traffic.');
         }
-        $this->status = WikiDailyCollectionStatus::Measured;
+        $this->measured = true;
         $this->lastCollectedAt = $collectedAt;
     }
 
     public function recordTraffic(WikiDailyTrafficSnapshot $snapshot): void
     {
         $this->assertTrafficScope($snapshot);
-        $this->status = WikiDailyCollectionStatus::Measured;
+        $this->measured = true;
         $this->lastCollectedAt = $snapshot->collectedAt;
         $this->lastConfirmed = $snapshot;
     }
 
-    public function markMissing(): void
-    {
-        $this->status = WikiDailyCollectionStatus::Missing;
-    }
-
     public function markUnmeasured(): void
     {
-        $this->status = WikiDailyCollectionStatus::NotCollected;
+        $this->measured = false;
     }
 
-    public function status(): WikiDailyCollectionStatus
+    public function isMeasured(): bool
     {
-        return $this->status;
+        return $this->measured;
     }
 
     public function lastCollectedAt(): ?DateTimeImmutable
@@ -74,7 +68,7 @@ final class WikiDailyCollection
 
     public function current(): ?WikiDailyTrafficSnapshot
     {
-        return $this->status === WikiDailyCollectionStatus::Measured ? $this->lastConfirmed : null;
+        return $this->measured ? $this->lastConfirmed : null;
     }
 
     public function lastConfirmed(): ?WikiDailyTrafficSnapshot

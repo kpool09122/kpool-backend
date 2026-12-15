@@ -13,7 +13,7 @@ return new class() extends Migration {
             $table->uuid('id')->primary();
             $table->date('day');
             $table->string('dataset', 8);
-            $table->string('status', 16);
+            $table->boolean('measured');
             $table->timestampTz('collected_at')->nullable();
             $table->string('classification_version', 32)->nullable();
             $table->string('schema_version', 16)->nullable();

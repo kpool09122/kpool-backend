@@ -29,16 +29,15 @@ class ImportWikiDailySummaryCommand extends Command
             $now = Carbon::now('UTC')->toDateTimeImmutable();
             $from = $this->option('from');
             $to = $this->option('to');
-            $days = config('analyze.reimport_days');
             $maxPages = config('analyze.max_pages_per_day');
-            if (! is_int($days) || $days < 1 || $days > 366 || ! is_int($maxPages) || $maxPages < 1 || $maxPages > 100000) {
-                throw new InvalidArgumentException('Invalid Analyze reimport/page configuration.');
+            if (! is_int($maxPages) || $maxPages < 1 || $maxPages > 100000) {
+                throw new InvalidArgumentException('Invalid Analyze page configuration.');
             }
             if (($from === null) !== ($to === null) || ($from !== null && ! is_string($from)) || ($to !== null && ! is_string($to))) {
                 throw new InvalidArgumentException('Specify both --from and --to.');
             }
             $end = new UtcDate($to ?? $now->modify('-3 days')->format('Y-m-d'));
-            $start = new UtcDate($from ?? $end->instant()->modify('-' . ($days - 1) . ' days')->format('Y-m-d'));
+            $start = $from === null ? $end : new UtcDate($from);
             $period = new ReportingPeriod($start, $end, $now);
             $failed = false;
             foreach ($period->days() as $day) {

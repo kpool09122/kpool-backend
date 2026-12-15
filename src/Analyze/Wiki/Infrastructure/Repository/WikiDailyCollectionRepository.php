@@ -11,7 +11,6 @@ use Source\Analyze\Shared\Domain\ValueObject\UtcDate;
 use Source\Analyze\Wiki\Domain\Entity\WikiDailyCollection;
 use Source\Analyze\Wiki\Domain\Repository\WikiDailyCollectionRepositoryInterface;
 use Source\Analyze\Wiki\Domain\ValueObject\WikiDailyCollectionIdentifier;
-use Source\Analyze\Wiki\Domain\ValueObject\WikiDailyCollectionStatus;
 use Source\Analyze\Wiki\Domain\ValueObject\WikiDailyDataset;
 use Source\Analyze\Wiki\Domain\ValueObject\WikiDailyTraffic;
 use Source\Analyze\Wiki\Domain\ValueObject\WikiDailyTrafficSnapshot;
@@ -35,7 +34,7 @@ final readonly class WikiDailyCollectionRepository implements WikiDailyCollectio
             new WikiDailyCollectionIdentifier($row->id),
             $day,
             $dataset,
-            WikiDailyCollectionStatus::from($row->status),
+            $row->measured,
             $collectedAt,
             $snapshot,
         );
@@ -73,11 +72,11 @@ final readonly class WikiDailyCollectionRepository implements WikiDailyCollectio
             'id' => (string) $collection->identifier,
             'day' => $day,
             'dataset' => $dataset,
-            'status' => $collection->status()->value,
+            'measured' => $collection->isMeasured(),
             'collected_at' => $collection->lastCollectedAt(),
             'classification_version' => $snapshot?->classificationVersion,
             'schema_version' => $snapshot?->schemaVersion,
-        ]], ['id'], ['status', 'collected_at', 'classification_version', 'schema_version']);
+        ]], ['id'], ['measured', 'collected_at', 'classification_version', 'schema_version']);
 
         if ($collection->dataset !== WikiDailyDataset::Summary) {
             $this->saveTraffic($collection->identifier, $snapshot);

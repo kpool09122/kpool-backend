@@ -28,10 +28,11 @@ class RegionalDailySummaryImportCommandTest extends TestCase
     #[DataProvider('contexts')]
     public function testRealImportRollsBackFailedRegionThenContinuesLaterDaysAndManualRetryRecovers(string $context): void
     {
-        config(['app.frontend_url' => 'https://example.test', 'analyze.max_pages_per_day' => 10, 'analyze.reimport_days' => 3]);
+        config(['app.frontend_url' => 'https://example.test', 'analyze.max_pages_per_day' => 10]);
         $this->app()->instance('env', 'production');
         $this->app()->make('Illuminate\Contracts\Console\Kernel')->registerCommand($this->app()->make($context === 'app' ? ImportAppDailySummaryCommand::class : ImportWikiDailySummaryCommand::class));
         $http = new AnalyticsHttpStub();
+        $http->returnEmptyTrafficReports();
         $this->app()->instance(GoogleAnalyticsClientInterface::class, $http->client());
         Exceptions::fake();
         $command = 'analyze:import-' . $context . '-daily-summary';
@@ -39,7 +40,7 @@ class RegionalDailySummaryImportCommandTest extends TestCase
         $before = RegionalDailySummary::query()->where('context', $context)->where('day', '2020-01-01')->orderBy('context')->orderBy('day')->orderBy('country')->orderBy('region')->orderBy('wiki_identifier')->orderBy('language')->orderBy('metric')->get()->toArray();
         $http->regionalFailureDays = ['2020-01-01'];
         self::assertSame(1, Artisan::call($command, ['--from' => '2020-01-01', '--to' => '2020-01-02']));
-        Exceptions::assertReportedCount(1);
+        Exceptions::assertReportedCount($context === 'wiki' ? 0 : 1);
         self::assertSame($before, RegionalDailySummary::query()->where('context', $context)->where('day', '2020-01-01')->orderBy('context')->orderBy('day')->orderBy('country')->orderBy('region')->orderBy('wiki_identifier')->orderBy('language')->orderBy('metric')->get()->toArray());
         self::assertTrue(RegionalDailySummary::query()->where('context', $context)->where('day', '2020-01-02')->exists());
         $http->regionalFailureDays = [];

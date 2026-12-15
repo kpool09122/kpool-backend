@@ -9,7 +9,6 @@ use Application\Models\Analyze\Wiki\WikiDailyTraffic as TrafficModel;
 use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\Group;
 use Source\Analyze\Shared\Domain\ValueObject\UtcDate;
-use Source\Analyze\Wiki\Domain\ValueObject\WikiDailyCollectionStatus;
 use Source\Analyze\Wiki\Domain\ValueObject\WikiDailyDataset;
 use Source\Analyze\Wiki\Domain\ValueObject\WikiDailyTraffic;
 use Source\Analyze\Wiki\Domain\ValueObject\WikiDailyTrafficSnapshot;
@@ -63,19 +62,11 @@ class WikiDailyCollectionRepositoryTest extends TestCase
         self::assertSame('incomplete', TrafficModel::query()->where('collection_id', (string) $inbound->identifier)->value('status'));
         self::assertSame('complete', TrafficModel::query()->where('collection_id', (string) $outbound->identifier)->value('status'));
 
-        $inbound->markMissing();
-        $repository->save($inbound);
-        $restored = $repository->find($day, WikiDailyDataset::Inbound);
-        self::assertNotNull($restored);
-        self::assertEquals($inbound, $restored);
-        self::assertNull($restored->current());
-        self::assertEquals($snapshot, $restored->lastConfirmed());
-
         $inbound->markUnmeasured();
         $repository->save($inbound);
         $restored = $repository->find($day, WikiDailyDataset::Inbound);
         self::assertNotNull($restored);
-        self::assertSame(WikiDailyCollectionStatus::NotCollected, $restored->status());
+        self::assertFalse($restored->isMeasured());
         self::assertEquals($inbound->identifier, $restored->identifier);
         self::assertNull($restored->current());
         self::assertEquals($snapshot, $restored->lastConfirmed());
@@ -85,7 +76,7 @@ class WikiDailyCollectionRepositoryTest extends TestCase
         self::assertEquals($otherDay, $repository->find($day->next(), WikiDailyDataset::Inbound));
     }
 
-    public function testStoresSummaryCollectionAndRetainsPreviousCollectionTimeOnFailure(): void
+    public function testStoresAndRefreshesTheSameSummaryCollection(): void
     {
         $repository = new WikiDailyCollectionRepository();
         $day = new UtcDate('2020-01-01');
@@ -93,17 +84,14 @@ class WikiDailyCollectionRepositoryTest extends TestCase
         $collection = (new WikiDailyCollectionFactory(new UuidGenerator()))->create($day, WikiDailyDataset::Summary);
         self::assertNull($repository->find($day, WikiDailyDataset::Summary));
 
-        $collection->markMissing();
-        $repository->save($collection);
-        self::assertEquals($collection, $repository->find($day, WikiDailyDataset::Summary));
-
         $collection->recordSummary($now);
         $repository->save($collection);
         self::assertEquals($collection, $repository->find($day, WikiDailyDataset::Summary));
 
-        $collection->markMissing();
+        $collection->recordSummary($now->modify('+1 day'));
         $repository->save($collection);
         self::assertEquals($collection, $repository->find($day, WikiDailyDataset::Summary));
+        self::assertSame(1, CollectionModel::query()->count());
         self::assertNull($repository->find($day->next(), WikiDailyDataset::Summary));
     }
 }

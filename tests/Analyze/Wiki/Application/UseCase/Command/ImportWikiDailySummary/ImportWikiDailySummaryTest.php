@@ -20,7 +20,6 @@ use Source\Analyze\Wiki\Application\Service\WikiDailySummaryDataset;
 use Source\Analyze\Wiki\Application\UseCase\Command\ImportWikiDailySummary\ImportWikiDailySummary;
 use Source\Analyze\Wiki\Application\UseCase\Command\ImportWikiDailySummary\ImportWikiDailySummaryInput;
 use Source\Analyze\Wiki\Application\UseCase\Command\ImportWikiDailySummary\ImportWikiDailySummaryOutput;
-use Source\Analyze\Wiki\Domain\ValueObject\WikiDailyCollectionStatus;
 use Source\Analyze\Wiki\Domain\ValueObject\WikiDailyDataset;
 use Source\Analyze\Wiki\Infrastructure\Factory\WikiDailyCollectionFactory;
 use Source\Analyze\Wiki\Infrastructure\Factory\WikiDailySummaryFactory;
@@ -87,7 +86,7 @@ class ImportWikiDailySummaryTest extends TestCase
         $this->usecase($service)->process(new ImportWikiDailySummaryInput($day, AnalyzeWikiMetrics::now()), $output);
         $collection = (new WikiDailyCollectionRepository())->find($day, WikiDailyDataset::Summary);
         self::assertNotNull($collection);
-        self::assertSame(WikiDailyCollectionStatus::Measured, $collection->status());
+        self::assertTrue($collection->isMeasured());
         self::assertSame(0, $output->summaryCount());
         self::assertSame(0, SummaryModel::query()->count());
     }

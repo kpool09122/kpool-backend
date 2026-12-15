@@ -17,7 +17,6 @@ use Source\Analyze\Wiki\Application\UseCase\Command\ImportWikiDailySummary\Impor
 use Source\Analyze\Wiki\Application\UseCase\Command\ImportWikiDailySummary\ImportWikiDailySummaryInput;
 use Source\Analyze\Wiki\Application\UseCase\Command\ImportWikiDailySummary\ImportWikiDailySummaryOutput;
 use Source\Analyze\Wiki\Domain\Entity\WikiDailyCollection;
-use Source\Analyze\Wiki\Domain\ValueObject\WikiDailyCollectionStatus;
 use Source\Analyze\Wiki\Domain\ValueObject\WikiDailyDataset;
 use Source\Analyze\Wiki\Domain\ValueObject\WikiDailyTraffic;
 use Source\Analyze\Wiki\Domain\ValueObject\WikiDailyTrafficSnapshot;
@@ -47,13 +46,13 @@ class ImportWikiDailyTrafficTest extends TestCase
         foreach (WikiTrafficDirection::cases() as $direction) {
             $collection = $repository->find($day, WikiDailyDataset::from($direction->value));
             self::assertNotNull($collection);
-            self::assertSame(WikiDailyCollectionStatus::NotCollected, $collection->status());
+            self::assertFalse($collection->isMeasured());
             self::assertNull($collection->current());
             self::assertNull($collection->lastConfirmed());
         }
         $summary = (new WikiDailyCollectionRepository())->find($day, WikiDailyDataset::Summary);
         self::assertNotNull($summary);
-        self::assertSame(WikiDailyCollectionStatus::Measured, $summary->status());
+        self::assertTrue($summary->isMeasured());
         self::assertSame(1, SummaryModel::query()->count());
     }
 
@@ -73,7 +72,8 @@ class ImportWikiDailyTrafficTest extends TestCase
         $usecase = $this->app()->make(ImportWikiDailySummary::class);
         DB::transaction(fn () => $usecase->process(new ImportWikiDailySummaryInput($day, AnalyzeWikiMetrics::now()), new ImportWikiDailySummaryOutput()));
         $unmeasured = $repository->find($day, WikiDailyDataset::Inbound);
-        self::assertSame(WikiDailyCollectionStatus::NotCollected, $unmeasured?->status());
+        self::assertNotNull($unmeasured);
+        self::assertFalse($unmeasured->isMeasured());
         self::assertNull($unmeasured->current());
         self::assertEquals($confirmedCollection->lastConfirmed(), $unmeasured->lastConfirmed());
         self::assertSame(1, SummaryModel::query()->count());
@@ -107,25 +107,21 @@ class ImportWikiDailyTrafficTest extends TestCase
         DB::transaction(fn () => $usecase->process($input, $output));
         self::assertInstanceOf(IncompleteDailyMetricsException::class, $output->failures()['inbound']);
         self::assertEquals([$outbound], $repository->find($day, WikiDailyDataset::Outbound)?->current()?->traffic);
-        $missing = $repository->find($day, WikiDailyDataset::Inbound);
-        self::assertNotNull($missing);
-        self::assertSame(WikiDailyCollectionStatus::Missing, $missing->status());
-        self::assertEquals($original->identifier, $missing->identifier);
-        self::assertNull($missing->current());
-        self::assertEquals($now, $missing->lastConfirmed()?->collectedAt);
-        self::assertEquals([$old], $missing->lastConfirmed()?->traffic);
+        $retained = $repository->find($day, WikiDailyDataset::Inbound);
+        self::assertEquals($original, $retained);
+        self::assertEquals([$old], $retained?->current()?->traffic);
         self::assertSame(1, SummaryModel::query()->count());
 
         DB::transaction(fn () => $usecase->process($input, new ImportWikiDailySummaryOutput()));
         $collected = $repository->find($day, WikiDailyDataset::Inbound);
         self::assertNotNull($collected);
-        self::assertSame(WikiDailyCollectionStatus::Measured, $collected->status());
+        self::assertTrue($collected->isMeasured());
         self::assertEquals($original->identifier, $collected->identifier);
         self::assertSame(0, $collected->current()?->traffic[0]->total());
         self::assertSame(5, $collected->current()->traffic[1]->total());
     }
 
-    public function testMissingSummaryAndOutboundAreDistinctFromUnmeasuredInbound(): void
+    public function testAcquisitionFailuresDoNotCreateCollections(): void
     {
         $day = new UtcDate('2020-01-01');
         $now = AnalyzeWikiMetrics::now();
@@ -143,19 +139,12 @@ class ImportWikiDailyTrafficTest extends TestCase
 
         self::assertSame(['summary', 'outbound'], array_keys($output->failures()));
         self::assertSame(0, SummaryModel::query()->count());
-        $summary = (new WikiDailyCollectionRepository())->find($day, WikiDailyDataset::Summary);
-        self::assertNotNull($summary);
-        self::assertSame(WikiDailyCollectionStatus::Missing, $summary->status());
-        self::assertNull($summary->lastCollectedAt());
-
         $repository = new WikiDailyCollectionRepository();
-        $outbound = $repository->find($day, WikiDailyDataset::Outbound);
-        self::assertNotNull($outbound);
-        self::assertSame(WikiDailyCollectionStatus::Missing, $outbound->status());
-        self::assertNull($outbound->lastConfirmed());
+        self::assertNull($repository->find($day, WikiDailyDataset::Summary));
+        self::assertNull($repository->find($day, WikiDailyDataset::Outbound));
         $inbound = $repository->find($day, WikiDailyDataset::Inbound);
         self::assertNotNull($inbound);
-        self::assertSame(WikiDailyCollectionStatus::NotCollected, $inbound->status());
+        self::assertFalse($inbound->isMeasured());
         self::assertNull($inbound->current());
         self::assertNull($inbound->lastConfirmed());
     }
@@ -213,7 +202,7 @@ class ImportWikiDailyTrafficTest extends TestCase
         $repository = new WikiDailyCollectionRepository();
         for ($i = 0; $i < 2; $i++) {
             DB::transaction(fn () => $usecase->process($input, new ImportWikiDailySummaryOutput()));
-            self::assertSame(WikiDailyCollectionStatus::NotCollected, $repository->find($day, WikiDailyDataset::Inbound)?->status());
+            self::assertFalse($repository->find($day, WikiDailyDataset::Inbound)?->isMeasured());
             $outbound = $repository->find($day, WikiDailyDataset::Outbound)?->current();
             self::assertNotNull($outbound);
             self::assertSame(0, $outbound->traffic[0]->total());

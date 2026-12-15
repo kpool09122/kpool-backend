@@ -26,7 +26,6 @@ use Source\Analyze\Wiki\Application\Service\DailyTrafficFetchServiceInterface;
 use Source\Analyze\Wiki\Application\Service\WikiDailySummaryDataset;
 use Source\Analyze\Wiki\Application\UseCase\Command\ImportWikiDailySummary\ImportWikiDailySummaryInterface;
 use Source\Analyze\Wiki\Application\UseCase\Query\GetWikiDailySummaryReport\GetWikiDailySummaryReportInput;
-use Source\Analyze\Wiki\Domain\ValueObject\WikiDailyCollectionStatus;
 use Source\Analyze\Wiki\Domain\ValueObject\WikiDailyDataset;
 use Source\Analyze\Wiki\Domain\ValueObject\WikiTrafficDirection;
 use Source\Analyze\Wiki\Infrastructure\Query\GetWikiDailySummaryReport;
@@ -48,7 +47,7 @@ class ImportWikiDailySummaryCommandTest extends TestCase
         $this->principalIdentifier = CreateAnalyzePrincipal::create()->principalIdentifier();
         Exceptions::fake();
 
-        config(['analyze.reimport_days' => 3, 'analyze.max_pages_per_day' => 1000]);
+        config(['analyze.max_pages_per_day' => 1000]);
         $this->mock(DailyTrafficFetchServiceInterface::class)->shouldReceive('fetch')->andReturn([]);
     }
 
@@ -196,19 +195,18 @@ class ImportWikiDailySummaryCommandTest extends TestCase
         Exceptions::assertNothingReported();
         $day = new UtcDate('2012-02-29');
         $repository = new WikiDailyCollectionRepository();
-        self::assertSame(WikiDailyCollectionStatus::Missing, $repository->find($day, WikiDailyDataset::Inbound)?->status());
-        self::assertSame(WikiDailyCollectionStatus::NotCollected, $repository->find($day, WikiDailyDataset::Outbound)?->status());
+        self::assertNull($repository->find($day, WikiDailyDataset::Inbound));
+        self::assertFalse($repository->find($day, WikiDailyDataset::Outbound)?->isMeasured());
     }
 
-    public function testDefaultWindowEndsAtUtcDMinusThree(): void
+    public function testDefaultImportOnlyFetchesUtcDMinusThree(): void
     {
         $this->travelTo(AnalyzeWikiMetrics::now());
-        config(['analyze.reimport_days' => 2]);
-        $this->registerFetchService(['2026-10-29', '2026-10-30']);
+        $this->registerFetchService(['2026-10-30']);
         self::assertSame(0, Artisan::call('analyze:import-wiki-daily-summary'));
         $output = Artisan::output();
-        self::assertStringContainsString('2026-10-29 complete', $output);
         self::assertStringContainsString('2026-10-30 complete', $output);
+        self::assertSame(['2026-10-30'], SummaryModel::query()->pluck('day')->all());
         $this->travelBack();
     }
 
