@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Analyze\Wiki\Application\UseCase\Command\ImportWikiDailySummary;
 
 use Application\Models\Analyze\Wiki\WikiDailySummary as SummaryModel;
+use Application\Models\Analyze\Wiki\WikiDailyTrafficReport as ReportModel;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Mockery;
@@ -16,13 +17,12 @@ use Source\Analyze\Wiki\Application\Service\DailyTrafficFetchServiceInterface;
 use Source\Analyze\Wiki\Application\UseCase\Command\ImportWikiDailySummary\ImportWikiDailySummary;
 use Source\Analyze\Wiki\Application\UseCase\Command\ImportWikiDailySummary\ImportWikiDailySummaryInput;
 use Source\Analyze\Wiki\Application\UseCase\Command\ImportWikiDailySummary\ImportWikiDailySummaryOutput;
-use Source\Analyze\Wiki\Domain\Entity\WikiDailyCollection;
-use Source\Analyze\Wiki\Domain\ValueObject\WikiDailyDataset;
+use Source\Analyze\Wiki\Domain\Entity\WikiDailyTrafficReport;
 use Source\Analyze\Wiki\Domain\ValueObject\WikiDailyTraffic;
 use Source\Analyze\Wiki\Domain\ValueObject\WikiDailyTrafficSnapshot;
 use Source\Analyze\Wiki\Domain\ValueObject\WikiTrafficDirection;
-use Source\Analyze\Wiki\Infrastructure\Factory\WikiDailyCollectionFactory;
-use Source\Analyze\Wiki\Infrastructure\Repository\WikiDailyCollectionRepository;
+use Source\Analyze\Wiki\Infrastructure\Factory\WikiDailyTrafficReportFactory;
+use Source\Analyze\Wiki\Infrastructure\Repository\WikiDailyTrafficReportRepository;
 use Source\Shared\Domain\ValueObject\WikiIdentifier;
 use Source\Shared\Infrastructure\Service\Uuid\UuidGenerator;
 use Tests\Helper\AnalyzeWikiMetrics;
@@ -42,27 +42,25 @@ class ImportWikiDailyTrafficTest extends TestCase
         $this->app()->instance(DailyTrafficFetchServiceInterface::class, $traffic);
         $usecase = $this->app()->make(ImportWikiDailySummary::class);
         DB::transaction(fn () => $usecase->process(new ImportWikiDailySummaryInput($day, AnalyzeWikiMetrics::now()), new ImportWikiDailySummaryOutput()));
-        $repository = new WikiDailyCollectionRepository();
+        $repository = new WikiDailyTrafficReportRepository();
         foreach (WikiTrafficDirection::cases() as $direction) {
-            $collection = $repository->find($day, WikiDailyDataset::from($direction->value));
-            self::assertNotNull($collection);
-            self::assertFalse($collection->isMeasured());
-            self::assertNull($collection->current());
-            self::assertNull($collection->lastConfirmed());
+            $report = $repository->find($day, $direction);
+            self::assertNotNull($report);
+            self::assertFalse($report->isMeasured());
+            self::assertNull($report->current());
+            self::assertNull($report->lastConfirmed());
         }
-        $summary = (new WikiDailyCollectionRepository())->find($day, WikiDailyDataset::Summary);
-        self::assertNotNull($summary);
-        self::assertTrue($summary->isMeasured());
+        self::assertSame(2, ReportModel::query()->where('day', (string) $day)->count());
         self::assertSame(1, SummaryModel::query()->count());
     }
 
     public function testEmptyReportPreservesTheLastConfirmedSnapshotAsHistorical(): void
     {
         $day = new UtcDate('2020-01-01');
-        $repository = new WikiDailyCollectionRepository();
+        $repository = new WikiDailyTrafficReportRepository();
         $old = new WikiDailyTraffic(new WikiIdentifier('69200000-0000-7000-8000-000000000001'), [['category' => 'direct_unknown', 'counterpart' => '', 'count' => 3]]);
-        $confirmedCollection = $this->measured(new WikiDailyTrafficSnapshot($day, WikiTrafficDirection::Inbound, AnalyzeWikiMetrics::now(), [$old]));
-        $repository->save($confirmedCollection);
+        $confirmedReport = $this->measured(new WikiDailyTrafficSnapshot($day, WikiTrafficDirection::Inbound, AnalyzeWikiMetrics::now(), [$old]));
+        $repository->save($confirmedReport);
         $metrics = Mockery::mock(DailyMetricsFetchServiceInterface::class);
         $metrics->shouldReceive('fetchSummary')->once()->andReturnUsing(fn () => AnalyzeWikiMetrics::dataset($day));
         $traffic = Mockery::mock(DailyTrafficFetchServiceInterface::class);
@@ -71,11 +69,11 @@ class ImportWikiDailyTrafficTest extends TestCase
         $this->app()->instance(DailyTrafficFetchServiceInterface::class, $traffic);
         $usecase = $this->app()->make(ImportWikiDailySummary::class);
         DB::transaction(fn () => $usecase->process(new ImportWikiDailySummaryInput($day, AnalyzeWikiMetrics::now()), new ImportWikiDailySummaryOutput()));
-        $unmeasured = $repository->find($day, WikiDailyDataset::Inbound);
+        $unmeasured = $repository->find($day, WikiTrafficDirection::Inbound);
         self::assertNotNull($unmeasured);
         self::assertFalse($unmeasured->isMeasured());
         self::assertNull($unmeasured->current());
-        self::assertEquals($confirmedCollection->lastConfirmed(), $unmeasured->lastConfirmed());
+        self::assertEquals($confirmedReport->lastConfirmed(), $unmeasured->lastConfirmed());
         self::assertSame(1, SummaryModel::query()->count());
     }
 
@@ -84,7 +82,7 @@ class ImportWikiDailyTrafficTest extends TestCase
         $day = new UtcDate('2020-01-01');
         $now = AnalyzeWikiMetrics::now();
         $wiki = new WikiIdentifier('69200000-0000-7000-8000-000000000001');
-        $repository = new WikiDailyCollectionRepository();
+        $repository = new WikiDailyTrafficReportRepository();
         $old = new WikiDailyTraffic($wiki, [['category' => 'direct_unknown', 'counterpart' => '', 'count' => 3]]);
         $outbound = new WikiDailyTraffic($wiki, [['category' => 'external_other', 'counterpart' => 'example.org', 'count' => 7]]);
         $otherWiki = new WikiIdentifier('69200000-0000-7000-8000-000000000013');
@@ -106,14 +104,14 @@ class ImportWikiDailyTrafficTest extends TestCase
         $output = new ImportWikiDailySummaryOutput();
         DB::transaction(fn () => $usecase->process($input, $output));
         self::assertInstanceOf(IncompleteDailyMetricsException::class, $output->failures()['inbound']);
-        self::assertEquals([$outbound], $repository->find($day, WikiDailyDataset::Outbound)?->current()?->traffic);
-        $retained = $repository->find($day, WikiDailyDataset::Inbound);
+        self::assertEquals([$outbound], $repository->find($day, WikiTrafficDirection::Outbound)?->current()?->traffic);
+        $retained = $repository->find($day, WikiTrafficDirection::Inbound);
         self::assertEquals($original, $retained);
         self::assertEquals([$old], $retained?->current()?->traffic);
         self::assertSame(1, SummaryModel::query()->count());
 
         DB::transaction(fn () => $usecase->process($input, new ImportWikiDailySummaryOutput()));
-        $collected = $repository->find($day, WikiDailyDataset::Inbound);
+        $collected = $repository->find($day, WikiTrafficDirection::Inbound);
         self::assertNotNull($collected);
         self::assertTrue($collected->isMeasured());
         self::assertEquals($original->identifier, $collected->identifier);
@@ -121,7 +119,7 @@ class ImportWikiDailyTrafficTest extends TestCase
         self::assertSame(5, $collected->current()->traffic[1]->total());
     }
 
-    public function testAcquisitionFailuresDoNotCreateCollections(): void
+    public function testAcquisitionFailuresDoNotCreateReports(): void
     {
         $day = new UtcDate('2020-01-01');
         $now = AnalyzeWikiMetrics::now();
@@ -139,10 +137,9 @@ class ImportWikiDailyTrafficTest extends TestCase
 
         self::assertSame(['summary', 'outbound'], array_keys($output->failures()));
         self::assertSame(0, SummaryModel::query()->count());
-        $repository = new WikiDailyCollectionRepository();
-        self::assertNull($repository->find($day, WikiDailyDataset::Summary));
-        self::assertNull($repository->find($day, WikiDailyDataset::Outbound));
-        $inbound = $repository->find($day, WikiDailyDataset::Inbound);
+        $repository = new WikiDailyTrafficReportRepository();
+        self::assertNull($repository->find($day, WikiTrafficDirection::Outbound));
+        $inbound = $repository->find($day, WikiTrafficDirection::Inbound);
         self::assertNotNull($inbound);
         self::assertFalse($inbound->isMeasured());
         self::assertNull($inbound->current());
@@ -153,11 +150,11 @@ class ImportWikiDailyTrafficTest extends TestCase
     {
         $day = new UtcDate('2020-01-01');
         $now = AnalyzeWikiMetrics::now();
-        $repository = new WikiDailyCollectionRepository();
+        $repository = new WikiDailyTrafficReportRepository();
         $wiki = new WikiIdentifier('69200000-0000-7000-8000-000000000001');
         $old = new WikiDailyTraffic($wiki, [['category' => 'direct_unknown', 'counterpart' => '', 'count' => 3]]);
-        $confirmedCollection = $this->measured(new WikiDailyTrafficSnapshot($day, WikiTrafficDirection::Inbound, $now, [$old]));
-        $repository->save($confirmedCollection);
+        $confirmedReport = $this->measured(new WikiDailyTrafficSnapshot($day, WikiTrafficDirection::Inbound, $now, [$old]));
+        $repository->save($confirmedReport);
         $metrics = Mockery::mock(DailyMetricsFetchServiceInterface::class);
         $metrics->shouldReceive('fetchSummary')->once()->andReturnUsing(fn () => AnalyzeWikiMetrics::dataset($day, ['wiki_views' => '9']));
         $traffic = Mockery::mock(DailyTrafficFetchServiceInterface::class);
@@ -179,7 +176,7 @@ class ImportWikiDailyTrafficTest extends TestCase
         } catch (QueryException) {
             self::assertTrue($wrote, 'The earlier summary must really be written before the injected failure.');
             self::assertSame(0, SummaryModel::query()->count());
-            self::assertEquals($confirmedCollection, $repository->find($day, WikiDailyDataset::Inbound));
+            self::assertEquals($confirmedReport, $repository->find($day, WikiTrafficDirection::Inbound));
         } finally {
             SummaryModel::flushEventListeners();
         }
@@ -199,11 +196,11 @@ class ImportWikiDailyTrafficTest extends TestCase
         $this->app()->instance(DailyTrafficFetchServiceInterface::class, $traffic);
         $usecase = $this->app()->make(ImportWikiDailySummary::class);
         $input = new ImportWikiDailySummaryInput($day, $now);
-        $repository = new WikiDailyCollectionRepository();
+        $repository = new WikiDailyTrafficReportRepository();
         for ($i = 0; $i < 2; $i++) {
             DB::transaction(fn () => $usecase->process($input, new ImportWikiDailySummaryOutput()));
-            self::assertFalse($repository->find($day, WikiDailyDataset::Inbound)?->isMeasured());
-            $outbound = $repository->find($day, WikiDailyDataset::Outbound)?->current();
+            self::assertFalse($repository->find($day, WikiTrafficDirection::Inbound)?->isMeasured());
+            $outbound = $repository->find($day, WikiTrafficDirection::Outbound)?->current();
             self::assertNotNull($outbound);
             self::assertSame(0, $outbound->traffic[0]->total());
             self::assertSame(7, $outbound->traffic[1]->total());
@@ -211,11 +208,11 @@ class ImportWikiDailyTrafficTest extends TestCase
         }
     }
 
-    private function measured(WikiDailyTrafficSnapshot $snapshot): WikiDailyCollection
+    private function measured(WikiDailyTrafficSnapshot $snapshot): WikiDailyTrafficReport
     {
-        $collection = (new WikiDailyCollectionFactory(new UuidGenerator()))->create($snapshot->day, WikiDailyDataset::from($snapshot->direction->value));
-        $collection->recordTraffic($snapshot);
+        $report = (new WikiDailyTrafficReportFactory(new UuidGenerator()))->create($snapshot->day, $snapshot->direction);
+        $report->recordSnapshot($snapshot);
 
-        return $collection;
+        return $report;
     }
 }

@@ -10,11 +10,10 @@ use Source\Analyze\Wiki\Application\Exception\MetricsFetchFailedException;
 use Source\Analyze\Wiki\Application\Service\DailyMetricsFetchServiceInterface;
 use Source\Analyze\Wiki\Application\Service\DailyTrafficFetchServiceInterface;
 use Source\Analyze\Wiki\Domain\Exception\InvalidDailySummaryException;
-use Source\Analyze\Wiki\Domain\Factory\WikiDailyCollectionFactoryInterface;
 use Source\Analyze\Wiki\Domain\Factory\WikiDailySummaryFactoryInterface;
-use Source\Analyze\Wiki\Domain\Repository\WikiDailyCollectionRepositoryInterface;
+use Source\Analyze\Wiki\Domain\Factory\WikiDailyTrafficReportFactoryInterface;
 use Source\Analyze\Wiki\Domain\Repository\WikiDailySummaryRepositoryInterface;
-use Source\Analyze\Wiki\Domain\ValueObject\WikiDailyDataset;
+use Source\Analyze\Wiki\Domain\Repository\WikiDailyTrafficReportRepositoryInterface;
 use Source\Analyze\Wiki\Domain\ValueObject\WikiDailyTraffic;
 use Source\Analyze\Wiki\Domain\ValueObject\WikiDailyTrafficSnapshot;
 use Source\Analyze\Wiki\Domain\ValueObject\WikiTrafficDirection;
@@ -26,8 +25,8 @@ readonly class ImportWikiDailySummary implements ImportWikiDailySummaryInterface
         private WikiDailySummaryFactoryInterface $wikiDailySummaryFactory,
         private DailyMetricsFetchServiceInterface $dailyMetricsFetchService,
         private DailyTrafficFetchServiceInterface $dailyTrafficFetchService,
-        private WikiDailyCollectionRepositoryInterface $wikiDailyCollectionRepository,
-        private WikiDailyCollectionFactoryInterface $wikiDailyCollectionFactory,
+        private WikiDailyTrafficReportRepositoryInterface $wikiDailyTrafficReportRepository,
+        private WikiDailyTrafficReportFactoryInterface $wikiDailyTrafficReportFactory,
     ) {
     }
 
@@ -45,12 +44,10 @@ readonly class ImportWikiDailySummary implements ImportWikiDailySummaryInterface
             $summaryDataset = $this->dailyMetricsFetchService->fetchSummary($day, $now, $maxPages);
         } catch (IncompleteDailyMetricsException|MetricsFetchFailedException|InvalidDailySummaryException|MetricDefinitionMismatchException $exception) {
             $summaryDataset = null;
-            $output->recordMissing(WikiDailyDataset::Summary, $exception);
+            $output->recordSummaryFailure($exception);
         }
 
         if ($summaryDataset !== null) {
-            $summaryCollection = $this->wikiDailyCollectionRepository->find($day, WikiDailyDataset::Summary)
-                ?? $this->wikiDailyCollectionFactory->create($day, WikiDailyDataset::Summary);
             $summaryCount = 0;
             foreach ($this->wikiDailySummaryRepository->findAllByDay($day) as $summary) {
                 $data = $summaryDataset->removeFor($summary) ?? $summaryDataset->zeroFor($summary);
@@ -77,17 +74,14 @@ readonly class ImportWikiDailySummary implements ImportWikiDailySummaryInterface
                 $summaryCount++;
             }
             $output->setSummaryCount($summaryCount);
-            $summaryCollection->recordSummary($now);
-            $this->wikiDailyCollectionRepository->save($summaryCollection);
         }
 
         // Fetch both directions before filling zeros, since a Wiki may appear in only one direction.
         $trafficToSave = [];
         $knownWikis = [];
         foreach (WikiTrafficDirection::cases() as $direction) {
-            $dataset = WikiDailyDataset::from($direction->value);
-            $collection = $this->wikiDailyCollectionRepository->find($day, $dataset);
-            $previous = $collection?->lastConfirmed();
+            $report = $this->wikiDailyTrafficReportRepository->find($day, $direction);
+            $previous = $report?->lastConfirmed();
             foreach ($previous->traffic ?? [] as $row) {
                 $knownWikis[(string) $row->wikiIdentifier] = $row->wikiIdentifier;
             }
@@ -95,14 +89,14 @@ readonly class ImportWikiDailySummary implements ImportWikiDailySummaryInterface
             try {
                 $traffic = $this->dailyTrafficFetchService->fetch($day, $now, $maxPages, $direction);
             } catch (IncompleteDailyMetricsException $exception) {
-                $output->recordMissing($dataset, $exception);
+                $output->recordTrafficFailure($direction, $exception);
 
                 continue;
             }
-            $collection ??= $this->wikiDailyCollectionFactory->create($day, $dataset);
+            $report ??= $this->wikiDailyTrafficReportFactory->create($day, $direction);
             if ($traffic === []) {
-                $collection->markUnmeasured();
-                $this->wikiDailyCollectionRepository->save($collection);
+                $report->markUnmeasured();
+                $this->wikiDailyTrafficReportRepository->save($report);
 
                 continue;
             }
@@ -110,7 +104,7 @@ readonly class ImportWikiDailySummary implements ImportWikiDailySummaryInterface
             foreach ($traffic as $row) {
                 $knownWikis[(string) $row->wikiIdentifier] = $row->wikiIdentifier;
             }
-            $trafficToSave[] = [$collection, $direction, $traffic];
+            $trafficToSave[] = [$report, $direction, $traffic];
         }
 
         if ($trafficToSave === []) {
@@ -121,7 +115,7 @@ readonly class ImportWikiDailySummary implements ImportWikiDailySummaryInterface
             $knownWikis[(string) $wikiIdentifier] = $wikiIdentifier;
         }
 
-        foreach ($trafficToSave as [$collection, $direction, $traffic]) {
+        foreach ($trafficToSave as [$report, $direction, $traffic]) {
             $wikisWithoutTraffic = $knownWikis;
             foreach ($traffic as $row) {
                 unset($wikisWithoutTraffic[(string) $row->wikiIdentifier]);
@@ -129,8 +123,8 @@ readonly class ImportWikiDailySummary implements ImportWikiDailySummaryInterface
             foreach ($wikisWithoutTraffic as $wikiIdentifier) {
                 $traffic[] = new WikiDailyTraffic($wikiIdentifier, []);
             }
-            $collection->recordTraffic(new WikiDailyTrafficSnapshot($day, $direction, $now, $traffic));
-            $this->wikiDailyCollectionRepository->save($collection);
+            $report->recordSnapshot(new WikiDailyTrafficSnapshot($day, $direction, $now, $traffic));
+            $this->wikiDailyTrafficReportRepository->save($report);
         }
     }
 }

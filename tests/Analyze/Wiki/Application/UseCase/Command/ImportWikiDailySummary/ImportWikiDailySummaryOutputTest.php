@@ -14,12 +14,15 @@ class ImportWikiDailySummaryOutputTest extends TestCase
     {
         $output = new ImportWikiDailySummaryOutput();
         $output->setSummaryCount(0);
+        self::assertTrue($output->summaryImported());
         self::assertSame(0, $output->summaryCount());
     }
 
     public function testUnexecutedOutputIsNotSuccess(): void
     {
+        $output = new ImportWikiDailySummaryOutput();
+        self::assertFalse($output->summaryImported());
         $this->expectException(LogicException::class);
-        (new ImportWikiDailySummaryOutput())->summaryCount();
+        $output->summaryCount();
     }
 }

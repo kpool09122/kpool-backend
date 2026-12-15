@@ -8,12 +8,12 @@ use InvalidArgumentException;
 use Source\Shared\Application\Service\Uuid\UuidValidator;
 use Source\Shared\Domain\ValueObject\Foundation\StringBaseValue;
 
-final class WikiDailyCollectionIdentifier extends StringBaseValue
+final class WikiDailyTrafficReportIdentifier extends StringBaseValue
 {
     protected function validate(string $value): void
     {
         if (! UuidValidator::isValid($value)) {
-            throw new InvalidArgumentException('Invalid Wiki daily collection identifier.');
+            throw new InvalidArgumentException('Invalid Wiki daily traffic report identifier.');
         }
     }
 }

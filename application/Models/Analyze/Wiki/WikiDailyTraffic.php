@@ -7,7 +7,7 @@ namespace Application\Models\Analyze\Wiki;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * @property string $collection_id
+ * @property string $report_id
  * @property string $wiki_identifier
  * @property int $total
  * @property list<array{category: string, counterpart: string, count: int}> $breakdown

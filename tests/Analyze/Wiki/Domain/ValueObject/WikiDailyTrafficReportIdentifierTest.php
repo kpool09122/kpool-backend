@@ -6,19 +6,19 @@ namespace Tests\Analyze\Wiki\Domain\ValueObject;
 
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
-use Source\Analyze\Wiki\Domain\ValueObject\WikiDailyCollectionIdentifier;
+use Source\Analyze\Wiki\Domain\ValueObject\WikiDailyTrafficReportIdentifier;
 
-class WikiDailyCollectionIdentifierTest extends TestCase
+class WikiDailyTrafficReportIdentifierTest extends TestCase
 {
     public function testStoresTheUuid(): void
     {
         $uuid = '69200000-0000-7000-8000-000000000001';
-        self::assertSame($uuid, (string) new WikiDailyCollectionIdentifier($uuid));
+        self::assertSame($uuid, (string) new WikiDailyTrafficReportIdentifier($uuid));
     }
 
     public function testRejectsInvalidUuid(): void
     {
         $this->expectException(InvalidArgumentException::class);
-        new WikiDailyCollectionIdentifier('not-a-uuid');
+        new WikiDailyTrafficReportIdentifier('not-a-uuid');
     }
 }

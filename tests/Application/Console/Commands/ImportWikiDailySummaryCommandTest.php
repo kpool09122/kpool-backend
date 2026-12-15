@@ -26,10 +26,9 @@ use Source\Analyze\Wiki\Application\Service\DailyTrafficFetchServiceInterface;
 use Source\Analyze\Wiki\Application\Service\WikiDailySummaryDataset;
 use Source\Analyze\Wiki\Application\UseCase\Command\ImportWikiDailySummary\ImportWikiDailySummaryInterface;
 use Source\Analyze\Wiki\Application\UseCase\Query\GetWikiDailySummaryReport\GetWikiDailySummaryReportInput;
-use Source\Analyze\Wiki\Domain\ValueObject\WikiDailyDataset;
 use Source\Analyze\Wiki\Domain\ValueObject\WikiTrafficDirection;
 use Source\Analyze\Wiki\Infrastructure\Query\GetWikiDailySummaryReport;
-use Source\Analyze\Wiki\Infrastructure\Repository\WikiDailyCollectionRepository;
+use Source\Analyze\Wiki\Infrastructure\Repository\WikiDailyTrafficReportRepository;
 use Tests\Helper\AnalyzeWikiMetrics;
 use Tests\Helper\CreateAnalyzePrincipal;
 use Tests\TestCase;
@@ -194,9 +193,9 @@ class ImportWikiDailySummaryCommandTest extends TestCase
         self::assertStringContainsString('2012-02-29 missing dataset=inbound', Artisan::output());
         Exceptions::assertNothingReported();
         $day = new UtcDate('2012-02-29');
-        $repository = new WikiDailyCollectionRepository();
-        self::assertNull($repository->find($day, WikiDailyDataset::Inbound));
-        self::assertFalse($repository->find($day, WikiDailyDataset::Outbound)?->isMeasured());
+        $repository = new WikiDailyTrafficReportRepository();
+        self::assertNull($repository->find($day, WikiTrafficDirection::Inbound));
+        self::assertFalse($repository->find($day, WikiTrafficDirection::Outbound)?->isMeasured());
     }
 
     public function testDefaultImportOnlyFetchesUtcDMinusThree(): void

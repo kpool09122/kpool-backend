@@ -20,11 +20,10 @@ use Source\Analyze\Wiki\Application\Service\WikiDailySummaryDataset;
 use Source\Analyze\Wiki\Application\UseCase\Command\ImportWikiDailySummary\ImportWikiDailySummary;
 use Source\Analyze\Wiki\Application\UseCase\Command\ImportWikiDailySummary\ImportWikiDailySummaryInput;
 use Source\Analyze\Wiki\Application\UseCase\Command\ImportWikiDailySummary\ImportWikiDailySummaryOutput;
-use Source\Analyze\Wiki\Domain\ValueObject\WikiDailyDataset;
-use Source\Analyze\Wiki\Infrastructure\Factory\WikiDailyCollectionFactory;
 use Source\Analyze\Wiki\Infrastructure\Factory\WikiDailySummaryFactory;
-use Source\Analyze\Wiki\Infrastructure\Repository\WikiDailyCollectionRepository;
+use Source\Analyze\Wiki\Infrastructure\Factory\WikiDailyTrafficReportFactory;
 use Source\Analyze\Wiki\Infrastructure\Repository\WikiDailySummaryRepository;
+use Source\Analyze\Wiki\Infrastructure\Repository\WikiDailyTrafficReportRepository;
 use Source\Shared\Domain\ValueObject\CountryCode;
 use Source\Shared\Domain\ValueObject\Language;
 use Source\Shared\Domain\ValueObject\TranslationSetIdentifier;
@@ -84,9 +83,7 @@ class ImportWikiDailySummaryTest extends TestCase
         $service->shouldReceive('fetchSummary')->once()->andReturn(AnalyzeWikiMetrics::dataset($day, [], []));
         $output = new ImportWikiDailySummaryOutput();
         $this->usecase($service)->process(new ImportWikiDailySummaryInput($day, AnalyzeWikiMetrics::now()), $output);
-        $collection = (new WikiDailyCollectionRepository())->find($day, WikiDailyDataset::Summary);
-        self::assertNotNull($collection);
-        self::assertTrue($collection->isMeasured());
+        self::assertTrue($output->summaryImported());
         self::assertSame(0, $output->summaryCount());
         self::assertSame(0, SummaryModel::query()->count());
     }
@@ -143,6 +140,6 @@ class ImportWikiDailySummaryTest extends TestCase
         $dailyTrafficFetchService = Mockery::mock(DailyTrafficFetchServiceInterface::class);
         $dailyTrafficFetchService->shouldReceive('fetch')->andReturn([]);
 
-        return new ImportWikiDailySummary(new WikiDailySummaryRepository(), new WikiDailySummaryFactory(new UuidGenerator()), $service, $dailyTrafficFetchService, new WikiDailyCollectionRepository(), new WikiDailyCollectionFactory(new UuidGenerator()));
+        return new ImportWikiDailySummary(new WikiDailySummaryRepository(), new WikiDailySummaryFactory(new UuidGenerator()), $service, $dailyTrafficFetchService, new WikiDailyTrafficReportRepository(), new WikiDailyTrafficReportFactory(new UuidGenerator()));
     }
 }

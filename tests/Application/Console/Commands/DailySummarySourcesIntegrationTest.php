@@ -21,9 +21,8 @@ use Source\Analyze\App\Infrastructure\Service\RegisteredIdentityCountQueryServic
 use Source\Analyze\Shared\Domain\ValueObject\UtcDate;
 use Source\Analyze\Shared\Infrastructure\Client\MockGoogleAnalyticsClient;
 use Source\Analyze\Wiki\Application\Service\DailyWikiOperationsQueryServiceInterface;
-use Source\Analyze\Wiki\Domain\ValueObject\WikiDailyDataset;
 use Source\Analyze\Wiki\Domain\ValueObject\WikiTrafficDirection;
-use Source\Analyze\Wiki\Infrastructure\Repository\WikiDailyCollectionRepository;
+use Source\Analyze\Wiki\Infrastructure\Repository\WikiDailyTrafficReportRepository;
 use Source\Analyze\Wiki\Infrastructure\Service\DailyWikiOperationsQueryService;
 use Tests\Helper\AnalyticsHttpStub;
 use Tests\Helper\AnalyzeSourceRecords;
@@ -122,19 +121,19 @@ class DailySummarySourcesIntegrationTest extends TestCase
         self::assertSame('1.000000000', WikiDailySummary::query()->where('country', 'US')->firstOrFail()->publications);
         self::assertCount(15, $http->requests);
         $day = new UtcDate('2020-01-01');
-        $trafficRepository = new WikiDailyCollectionRepository();
+        $trafficRepository = new WikiDailyTrafficReportRepository();
         $trafficBefore = [];
         foreach (WikiTrafficDirection::cases() as $direction) {
-            $collection = $trafficRepository->find($day, WikiDailyDataset::from($direction->value));
-            self::assertFalse($collection?->isMeasured());
-            $trafficBefore[$direction->value] = $collection;
+            $report = $trafficRepository->find($day, $direction);
+            self::assertFalse($report?->isMeasured());
+            $trafficBefore[$direction->value] = $report;
         }
         $before = WikiDailySummary::query()->orderBy('id')->get()->toArray();
         $http->status = 429;
         self::assertSame(1, Artisan::call('analyze:import-wiki-daily-summary', ['--from' => '2020-01-01','--to' => '2020-01-01']));
         self::assertSame($before, WikiDailySummary::query()->orderBy('id')->get()->toArray());
         foreach (WikiTrafficDirection::cases() as $direction) {
-            self::assertEquals($trafficBefore[$direction->value], $trafficRepository->find($day, WikiDailyDataset::from($direction->value)));
+            self::assertEquals($trafficBefore[$direction->value], $trafficRepository->find($day, $direction));
         }
         $http->status = 200;
         $http->metadata = ['timeZone' => 'UTC', 'subjectToThresholding' => true];

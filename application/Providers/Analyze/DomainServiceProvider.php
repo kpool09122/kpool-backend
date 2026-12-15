@@ -38,14 +38,14 @@ use Source\Analyze\Shared\Infrastructure\Service\RegionNormalizer;
 use Source\Analyze\Wiki\Application\Service\DailyMetricsFetchServiceInterface as WikiDailyMetricsFetchServiceInterface;
 use Source\Analyze\Wiki\Application\Service\DailyTrafficFetchServiceInterface;
 use Source\Analyze\Wiki\Application\Service\DailyWikiOperationsQueryServiceInterface;
-use Source\Analyze\Wiki\Domain\Factory\WikiDailyCollectionFactoryInterface;
 use Source\Analyze\Wiki\Domain\Factory\WikiDailySummaryFactoryInterface;
-use Source\Analyze\Wiki\Domain\Repository\WikiDailyCollectionRepositoryInterface;
+use Source\Analyze\Wiki\Domain\Factory\WikiDailyTrafficReportFactoryInterface;
 use Source\Analyze\Wiki\Domain\Repository\WikiDailySummaryRepositoryInterface;
-use Source\Analyze\Wiki\Infrastructure\Factory\WikiDailyCollectionFactory;
+use Source\Analyze\Wiki\Domain\Repository\WikiDailyTrafficReportRepositoryInterface;
 use Source\Analyze\Wiki\Infrastructure\Factory\WikiDailySummaryFactory;
-use Source\Analyze\Wiki\Infrastructure\Repository\WikiDailyCollectionRepository;
+use Source\Analyze\Wiki\Infrastructure\Factory\WikiDailyTrafficReportFactory;
 use Source\Analyze\Wiki\Infrastructure\Repository\WikiDailySummaryRepository;
+use Source\Analyze\Wiki\Infrastructure\Repository\WikiDailyTrafficReportRepository;
 use Source\Analyze\Wiki\Infrastructure\Service\DailyMetricsFetchService as WikiDailyMetricsFetchService;
 use Source\Analyze\Wiki\Infrastructure\Service\DailyTrafficFetchService;
 use Source\Analyze\Wiki\Infrastructure\Service\DailyWikiOperationsQueryService;
@@ -55,8 +55,8 @@ class DomainServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(DailyTrafficFetchServiceInterface::class, DailyTrafficFetchService::class);
-        $this->app->singleton(WikiDailyCollectionFactoryInterface::class, WikiDailyCollectionFactory::class);
-        $this->app->singleton(WikiDailyCollectionRepositoryInterface::class, WikiDailyCollectionRepository::class);
+        $this->app->singleton(WikiDailyTrafficReportFactoryInterface::class, WikiDailyTrafficReportFactory::class);
+        $this->app->singleton(WikiDailyTrafficReportRepositoryInterface::class, WikiDailyTrafficReportRepository::class);
         $this->app->singleton(RegionNormalizerInterface::class, RegionNormalizer::class);
         $this->app->singleton(AppDailyMetricsFetchServiceInterface::class, AppDailyMetricsFetchService::class);
         $this->app->singleton(WikiDailyMetricsFetchServiceInterface::class, WikiDailyMetricsFetchService::class);

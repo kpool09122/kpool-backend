@@ -10,15 +10,15 @@ use Illuminate\Database\Eloquent\Model;
 /**
  * @property string $id
  * @property string $day
- * @property string $dataset
+ * @property string $direction
  * @property bool $measured
  * @property CarbonImmutable|null $collected_at
  * @property string|null $classification_version
  * @property string|null $schema_version
  */
-class WikiDailyCollection extends Model
+class WikiDailyTrafficReport extends Model
 {
-    protected $table = 'analyze_wiki_daily_collections';
+    protected $table = 'analyze_wiki_daily_traffic_reports';
     protected $keyType = 'string';
     protected $guarded = [];
     public $incrementing = false;

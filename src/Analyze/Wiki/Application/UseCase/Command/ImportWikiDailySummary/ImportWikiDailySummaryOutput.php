@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Source\Analyze\Wiki\Application\UseCase\Command\ImportWikiDailySummary;
 
 use LogicException;
-use Source\Analyze\Wiki\Domain\ValueObject\WikiDailyDataset;
+use Source\Analyze\Wiki\Domain\ValueObject\WikiTrafficDirection;
 use Throwable;
 
 class ImportWikiDailySummaryOutput implements ImportWikiDailySummaryOutputPort
@@ -15,9 +15,14 @@ class ImportWikiDailySummaryOutput implements ImportWikiDailySummaryOutputPort
     /** @var array<string, Throwable> */
     private array $failures = [];
 
-    public function recordMissing(WikiDailyDataset $dataset, Throwable $exception): void
+    public function recordSummaryFailure(Throwable $exception): void
     {
-        $this->failures[$dataset->value] = $exception;
+        $this->failures['summary'] = $exception;
+    }
+
+    public function recordTrafficFailure(WikiTrafficDirection $direction, Throwable $exception): void
+    {
+        $this->failures[$direction->value] = $exception;
     }
 
     /** @return array<string, Throwable> */
@@ -29,6 +34,11 @@ class ImportWikiDailySummaryOutput implements ImportWikiDailySummaryOutputPort
     public function setSummaryCount(int $summaryCount): void
     {
         $this->summaryCount = $summaryCount;
+    }
+
+    public function summaryImported(): bool
+    {
+        return $this->summaryCount !== null;
     }
 
     public function summaryCount(): int

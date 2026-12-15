@@ -14,7 +14,6 @@ use Source\Analyze\Shared\Domain\ValueObject\UtcDate;
 use Source\Analyze\Wiki\Application\UseCase\Command\ImportWikiDailySummary\ImportWikiDailySummaryInput;
 use Source\Analyze\Wiki\Application\UseCase\Command\ImportWikiDailySummary\ImportWikiDailySummaryInterface;
 use Source\Analyze\Wiki\Application\UseCase\Command\ImportWikiDailySummary\ImportWikiDailySummaryOutput;
-use Source\Analyze\Wiki\Domain\ValueObject\WikiDailyDataset;
 use Throwable;
 
 class ImportWikiDailySummaryCommand extends Command
@@ -47,7 +46,7 @@ class ImportWikiDailySummaryCommand extends Command
                         $importWikiDailySummary->process(new ImportWikiDailySummaryInput($day, Carbon::now('UTC')->toDateTimeImmutable(), $maxPages), $output);
                     });
                     $failures = $output->failures();
-                    if (! isset($failures[WikiDailyDataset::Summary->value])) {
+                    if ($output->summaryImported()) {
                         $this->line($day . ' complete summaries=' . $output->summaryCount());
                     }
                     foreach ($failures as $dataset => $exception) {
