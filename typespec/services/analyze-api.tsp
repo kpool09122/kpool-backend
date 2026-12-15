@@ -137,7 +137,174 @@ model BadRequestProblemResponse {
   @body body: ProblemDetails;
 }
 
+// Stored categories are shared with the daily import; readers do not reclassify.
+alias TrafficCategory = "wiki" | "internal_other" | "search_google" | "search_yahoo" | "search_bing" | "search_other" | "social_x" | "social_instagram" | "social_tiktok" | "social_other" | "ai_chatgpt" | "ai_gemini" | "ai_claude" | "ai_other" | "external_other" | "direct_unknown";
+
+model TrafficWiki {
+  wikiIdentifier: Uuid;
+  @doc("Current public resource-specific Wiki name (not the SEO title); null when unresolved. No draft data is exposed.")
+  displayName: string | null;
+  language: string | null;
+}
+
+model TrafficDetail {
+  @doc("Original stored counterpart, including empty/unknown markers. A missing label never drops its count.")
+  counterpart: string;
+  wiki: TrafficWiki | null;
+  domain: string | null;
+  count: string;
+  @doc("Percentage of the full direction denominator, NOT the parent category. Null for zero denominator or incomplete period.")
+  percentage: string | null;
+}
+
+model TrafficCategoryReport {
+  category: TrafficCategory;
+  count: string;
+  percentage: string | null;
+  @doc("All Wiki/domain details, sorted by descending count then counterpart ascending. No top-N truncation or synthetic display-other bucket. Empty for other categories.")
+  breakdown: TrafficDetail[];
+}
+
+model TrafficDay {
+  day: plainDate;
+  availability: "measured" | "not_collected" | "incomplete";
+  denominator: string | null;
+  quality: string[];
+  updatedAt: string | null;
+  classificationVersion: string | null;
+  schemaVersion: string | null;
+}
+
+@doc("Independent per-direction denominator: inbound = all measured page views including direct/unknown; outbound = measured target link clicks, never destination page loads or bounce rate. Counts are integer decimal strings. Includes every stored bucket and all details; the 16 categories are returned in TrafficCategory order even when zero. Percentages use period sums and exact half-up rounding to one decimal, so display totals may differ from 100.0. Missing days, nonempty quality, unmeasured retained snapshots or mixed definitions suppress ALL percentages. Known partial counts remain available. A successful day/direction without a Wiki row is measured zero; no successful snapshot is not_collected/null. updatedAt is the latest included snapshot timestamp; inspect days for individual collection dates. Failures preserve prior published values and are not public report states.")
+@example(
+  #{
+    denominator: "3", availability: "measured", quality: #[], updatedAt: "2020-01-05T00:00:00.000000Z",
+    categories: #[
+      #{category: "wiki", count: "0", percentage: "0.0", breakdown: #[]},
+      #{category: "internal_other", count: "0", percentage: "0.0", breakdown: #[]},
+      #{category: "search_google", count: "0", percentage: "0.0", breakdown: #[]},
+      #{category: "search_yahoo", count: "0", percentage: "0.0", breakdown: #[]},
+      #{category: "search_bing", count: "0", percentage: "0.0", breakdown: #[]},
+      #{category: "search_other", count: "0", percentage: "0.0", breakdown: #[]},
+      #{category: "social_x", count: "0", percentage: "0.0", breakdown: #[]},
+      #{category: "social_instagram", count: "0", percentage: "0.0", breakdown: #[]},
+      #{category: "social_tiktok", count: "0", percentage: "0.0", breakdown: #[]},
+      #{category: "social_other", count: "0", percentage: "0.0", breakdown: #[]},
+      #{category: "ai_chatgpt", count: "0", percentage: "0.0", breakdown: #[]},
+      #{category: "ai_gemini", count: "0", percentage: "0.0", breakdown: #[]},
+      #{category: "ai_claude", count: "0", percentage: "0.0", breakdown: #[]},
+      #{category: "ai_other", count: "0", percentage: "0.0", breakdown: #[]},
+      #{category: "external_other", count: "0", percentage: "0.0", breakdown: #[]},
+      #{category: "direct_unknown", count: "3", percentage: "100.0", breakdown: #[]}
+    ],
+    days: #[#{day: plainDate.fromISO("2020-01-01"), availability: "measured", denominator: "3", quality: #[], updatedAt: "2020-01-05T00:00:00.000000Z", classificationVersion: "1", schemaVersion: "2"}],
+  },
+  #{title: "Measured"}
+)
+@example(
+  #{
+    denominator: "0", availability: "measured", quality: #[], updatedAt: "2020-01-05T00:00:00.000000Z",
+    categories: #[
+      #{category: "wiki", count: "0", percentage: null, breakdown: #[]},
+      #{category: "internal_other", count: "0", percentage: null, breakdown: #[]},
+      #{category: "search_google", count: "0", percentage: null, breakdown: #[]},
+      #{category: "search_yahoo", count: "0", percentage: null, breakdown: #[]},
+      #{category: "search_bing", count: "0", percentage: null, breakdown: #[]},
+      #{category: "search_other", count: "0", percentage: null, breakdown: #[]},
+      #{category: "social_x", count: "0", percentage: null, breakdown: #[]},
+      #{category: "social_instagram", count: "0", percentage: null, breakdown: #[]},
+      #{category: "social_tiktok", count: "0", percentage: null, breakdown: #[]},
+      #{category: "social_other", count: "0", percentage: null, breakdown: #[]},
+      #{category: "ai_chatgpt", count: "0", percentage: null, breakdown: #[]},
+      #{category: "ai_gemini", count: "0", percentage: null, breakdown: #[]},
+      #{category: "ai_claude", count: "0", percentage: null, breakdown: #[]},
+      #{category: "ai_other", count: "0", percentage: null, breakdown: #[]},
+      #{category: "external_other", count: "0", percentage: null, breakdown: #[]},
+      #{category: "direct_unknown", count: "0", percentage: null, breakdown: #[]}
+    ],
+    days: #[#{day: plainDate.fromISO("2020-01-01"), availability: "measured", denominator: "0", quality: #[], updatedAt: "2020-01-05T00:00:00.000000Z", classificationVersion: "1", schemaVersion: "2"}],
+  },
+  #{title: "Zero"}
+)
+@example(
+  #{
+    denominator: null, availability: "not_collected", quality: #["not_collected"], updatedAt: null,
+    categories: #[
+      #{category: "wiki", count: "0", percentage: null, breakdown: #[]},
+      #{category: "internal_other", count: "0", percentage: null, breakdown: #[]},
+      #{category: "search_google", count: "0", percentage: null, breakdown: #[]},
+      #{category: "search_yahoo", count: "0", percentage: null, breakdown: #[]},
+      #{category: "search_bing", count: "0", percentage: null, breakdown: #[]},
+      #{category: "search_other", count: "0", percentage: null, breakdown: #[]},
+      #{category: "social_x", count: "0", percentage: null, breakdown: #[]},
+      #{category: "social_instagram", count: "0", percentage: null, breakdown: #[]},
+      #{category: "social_tiktok", count: "0", percentage: null, breakdown: #[]},
+      #{category: "social_other", count: "0", percentage: null, breakdown: #[]},
+      #{category: "ai_chatgpt", count: "0", percentage: null, breakdown: #[]},
+      #{category: "ai_gemini", count: "0", percentage: null, breakdown: #[]},
+      #{category: "ai_claude", count: "0", percentage: null, breakdown: #[]},
+      #{category: "ai_other", count: "0", percentage: null, breakdown: #[]},
+      #{category: "external_other", count: "0", percentage: null, breakdown: #[]},
+      #{category: "direct_unknown", count: "0", percentage: null, breakdown: #[]}
+    ],
+    days: #[#{day: plainDate.fromISO("2020-01-01"), availability: "not_collected", denominator: null, quality: #[], updatedAt: null, classificationVersion: null, schemaVersion: null}],
+  },
+  #{title: "NotCollected"}
+)
+@example(
+  #{
+    denominator: "3", availability: "incomplete", quality: #["sampled"], updatedAt: "2020-01-05T00:00:00.000000Z",
+    categories: #[
+      #{category: "wiki", count: "0", percentage: null, breakdown: #[]},
+      #{category: "internal_other", count: "0", percentage: null, breakdown: #[]},
+      #{category: "search_google", count: "0", percentage: null, breakdown: #[]},
+      #{category: "search_yahoo", count: "0", percentage: null, breakdown: #[]},
+      #{category: "search_bing", count: "0", percentage: null, breakdown: #[]},
+      #{category: "search_other", count: "0", percentage: null, breakdown: #[]},
+      #{category: "social_x", count: "0", percentage: null, breakdown: #[]},
+      #{category: "social_instagram", count: "0", percentage: null, breakdown: #[]},
+      #{category: "social_tiktok", count: "0", percentage: null, breakdown: #[]},
+      #{category: "social_other", count: "0", percentage: null, breakdown: #[]},
+      #{category: "ai_chatgpt", count: "0", percentage: null, breakdown: #[]},
+      #{category: "ai_gemini", count: "0", percentage: null, breakdown: #[]},
+      #{category: "ai_claude", count: "0", percentage: null, breakdown: #[]},
+      #{category: "ai_other", count: "0", percentage: null, breakdown: #[]},
+      #{category: "external_other", count: "0", percentage: null, breakdown: #[]},
+      #{category: "direct_unknown", count: "3", percentage: null, breakdown: #[]}
+    ],
+    days: #[#{day: plainDate.fromISO("2020-01-01"), availability: "incomplete", denominator: "3", quality: #["sampled"], updatedAt: "2020-01-05T00:00:00.000000Z", classificationVersion: "1", schemaVersion: "2"}],
+  },
+  #{title: "Incomplete"}
+)
+model TrafficDirectionReport {
+  denominator: string | null;
+  availability: "measured" | "not_collected" | "incomplete";
+  quality: string[];
+  updatedAt: string | null;
+  categories: TrafficCategoryReport[];
+  days: TrafficDay[];
+}
+
+model WikiTrafficReport {
+  from: plainDate;
+  to: plainDate;
+  wiki: TrafficWiki;
+  inbound: TrafficDirectionReport;
+  outbound: TrafficDirectionReport;
+}
+
+model WikiTrafficResponse {
+  @statusCode statusCode: 200;
+  @body body: WikiTrafficReport;
+}
+
 interface AnalysisOperations {
+  @route("/wiki/traffic")
+  @useAuth(SessionCookieAuth)
+  @get
+  @doc("Wiki traffic for exactly one required language-specific Wiki UUID, under the existing analysis:view authorization rules including other owners' Wikis. Language follows that Wiki; no independent language/translation-set filter. Inclusive UTC dates, at most six calendar months, ending at UTC D-3 or earlier. Missing/deleted public Wiki labels are null without discarding stored traffic. Invalid period: 400; missing/malformed query: 422; unauthenticated: 401; missing grant, Deny or inactive Account/principals: 403. Server errors use existing ProblemDetails. Authorization is rechecked on each direct Query/HTTP call.")
+  getWikiTrafficReport(@query from: plainDate, @query to: plainDate, @query wikiIdentifier: Uuid): WikiTrafficResponse | BadRequestProblemResponse | UnauthorizedProblemResponse | ForbiddenProblemResponse | UnprocessableEntityProblemResponse | TooManyRequestsProblemResponse | InternalServerErrorProblemResponse | ServiceUnavailableProblemResponse;
+
   @route("/app/daily-summary")
   @useAuth(SessionCookieAuth)
   @get

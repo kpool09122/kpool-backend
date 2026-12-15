@@ -23,8 +23,10 @@ use Source\Analyze\Wiki\Application\UseCase\Command\ImportWikiDailySummary\Impor
 use Source\Analyze\Wiki\Application\UseCase\Command\ImportWikiDailySummary\ImportWikiDailySummaryInterface;
 use Source\Analyze\Wiki\Application\UseCase\Query\GetWikiDailySummaryReport\GetWikiDailySummaryReportInterface;
 use Source\Analyze\Wiki\Application\UseCase\Query\GetWikiRegionalDailySummaryReport\GetWikiRegionalDailySummaryReportInterface;
+use Source\Analyze\Wiki\Application\UseCase\Query\GetWikiTrafficReport\GetWikiTrafficReportInterface;
 use Source\Analyze\Wiki\Infrastructure\Query\GetWikiDailySummaryReport;
 use Source\Analyze\Wiki\Infrastructure\Query\GetWikiRegionalDailySummaryReport;
+use Source\Analyze\Wiki\Infrastructure\Query\GetWikiTrafficReport;
 
 class UseCaseServiceProvider extends ServiceProvider
 {
@@ -37,6 +39,7 @@ class UseCaseServiceProvider extends ServiceProvider
         $this->app->singleton(ImportWikiDailySummaryInterface::class, ImportWikiDailySummary::class);
         $this->app->singleton(GetAppDailySummaryReportInterface::class, GetAppDailySummaryReport::class);
         $this->app->singleton(GetWikiDailySummaryReportInterface::class, GetWikiDailySummaryReport::class);
+        $this->app->singleton(GetWikiTrafficReportInterface::class, GetWikiTrafficReport::class);
         $this->app->singleton(GetCurrentPrincipalInterface::class, GetCurrentPrincipal::class);
         $this->app->singleton(CreatePrincipalInterface::class, CreatePrincipal::class);
         $this->app->singleton(WithdrawFromServiceInterface::class, WithdrawFromService::class);

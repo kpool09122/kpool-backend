@@ -518,6 +518,88 @@ paths:
                 $ref: '#/components/schemas/KPool.Common.ProblemDetails'
       security:
         - SessionCookieAuth: []
+  /wiki/traffic:
+    get:
+      operationId: AnalysisOperations_getWikiTrafficReport
+      description: "Wiki traffic for exactly one required language-specific Wiki UUID, under the existing analysis:view authorization rules including other owners' Wikis. Language follows that Wiki; no independent language/translation-set filter. Inclusive UTC dates, at most six calendar months, ending at UTC D-3 or earlier. Missing/deleted public Wiki labels are null without discarding stored traffic. Invalid period: 400; missing/malformed query: 422; unauthenticated: 401; missing grant, Deny or inactive Account/principals: 403. Server errors use existing ProblemDetails. Authorization is rechecked on each direct Query/HTTP call."
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+          explode: false
+        - name: to
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+          explode: false
+        - name: wikiIdentifier
+          in: query
+          required: true
+          schema:
+            $ref: '#/components/schemas/KPool.Common.Uuid'
+          explode: false
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WikiTrafficReport'
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '403':
+          description: Access is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '422':
+          description: Client error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '429':
+          description: Client error
+          headers:
+            Retry-After:
+              required: true
+              schema:
+                type: integer
+                format: int32
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '503':
+          description: Service unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+      security:
+        - SessionCookieAuth: []
 components:
   schemas:
     AppDailySummaryReport:
@@ -891,6 +973,236 @@ components:
             - $ref: '#/components/schemas/PeriodComparison'
           nullable: true
       description: Same daily/total/snapshot/denominator/actor semantics as MetricReport, with regions instead of countries. With region omitted totals/days are independently acquired country measurements, NOT a sum of regions. With region selected they are exact-region measurements (definition grain suffix _region for GA4/Identity). Unknown and unmapped source region names use null region, with region_unknown / region_unmapped quality respectively; valid codes outside map coverage remain normal measurements. No stored regional row means not_collected/null, not measured zero. Import failure preserves published measurements and is not an availability state.
+    TrafficCategoryReport:
+      type: object
+      required:
+        - category
+        - count
+        - percentage
+        - breakdown
+      properties:
+        category:
+          type: string
+          enum:
+            - wiki
+            - internal_other
+            - search_google
+            - search_yahoo
+            - search_bing
+            - search_other
+            - social_x
+            - social_instagram
+            - social_tiktok
+            - social_other
+            - ai_chatgpt
+            - ai_gemini
+            - ai_claude
+            - ai_other
+            - external_other
+            - direct_unknown
+        count:
+          type: string
+        percentage:
+          type: string
+          nullable: true
+        breakdown:
+          type: array
+          items:
+            $ref: '#/components/schemas/TrafficDetail'
+          description: All Wiki/domain details, sorted by descending count then counterpart ascending. No top-N truncation or synthetic display-other bucket. Empty for other categories.
+    TrafficDay:
+      type: object
+      required:
+        - day
+        - availability
+        - denominator
+        - quality
+        - updatedAt
+        - classificationVersion
+        - schemaVersion
+      properties:
+        day:
+          type: string
+          format: date
+        availability:
+          type: string
+          enum:
+            - measured
+            - not_collected
+            - incomplete
+        denominator:
+          type: string
+          nullable: true
+        quality:
+          type: array
+          items:
+            type: string
+        updatedAt:
+          type: string
+          nullable: true
+        classificationVersion:
+          type: string
+          nullable: true
+        schemaVersion:
+          type: string
+          nullable: true
+    TrafficDetail:
+      type: object
+      required:
+        - counterpart
+        - wiki
+        - domain
+        - count
+        - percentage
+      properties:
+        counterpart:
+          type: string
+          description: Original stored counterpart, including empty/unknown markers. A missing label never drops its count.
+        wiki:
+          type: object
+          allOf:
+            - $ref: '#/components/schemas/TrafficWiki'
+          nullable: true
+        domain:
+          type: string
+          nullable: true
+        count:
+          type: string
+        percentage:
+          type: string
+          nullable: true
+          description: Percentage of the full direction denominator, NOT the parent category. Null for zero denominator or incomplete period.
+    TrafficDirectionReport:
+      type: object
+      required:
+        - denominator
+        - availability
+        - quality
+        - updatedAt
+        - categories
+        - days
+      properties:
+        denominator:
+          type: string
+          nullable: true
+        availability:
+          type: string
+          enum:
+            - measured
+            - not_collected
+            - incomplete
+        quality:
+          type: array
+          items:
+            type: string
+        updatedAt:
+          type: string
+          nullable: true
+        categories:
+          type: array
+          items:
+            $ref: '#/components/schemas/TrafficCategoryReport'
+        days:
+          type: array
+          items:
+            $ref: '#/components/schemas/TrafficDay'
+      description: 'Independent per-direction denominator: inbound = all measured page views including direct/unknown; outbound = measured target link clicks, never destination page loads or bounce rate. Counts are integer decimal strings. Includes every stored bucket and all details; the 16 categories are returned in TrafficCategory order even when zero. Percentages use period sums and exact half-up rounding to one decimal, so display totals may differ from 100.0. Missing days, nonempty quality, unmeasured retained snapshots or mixed definitions suppress ALL percentages. Known partial counts remain available. A successful day/direction without a Wiki row is measured zero; no successful snapshot is not_collected/null. updatedAt is the latest included snapshot timestamp; inspect days for individual collection dates. Failures preserve prior published values and are not public report states.'
+      example:
+        denominator: '3'
+        availability: incomplete
+        quality:
+          - sampled
+        updatedAt: '2020-01-05T00:00:00.000000Z'
+        categories:
+          - category: wiki
+            count: '0'
+            percentage: null
+            breakdown: []
+          - category: internal_other
+            count: '0'
+            percentage: null
+            breakdown: []
+          - category: search_google
+            count: '0'
+            percentage: null
+            breakdown: []
+          - category: search_yahoo
+            count: '0'
+            percentage: null
+            breakdown: []
+          - category: search_bing
+            count: '0'
+            percentage: null
+            breakdown: []
+          - category: search_other
+            count: '0'
+            percentage: null
+            breakdown: []
+          - category: social_x
+            count: '0'
+            percentage: null
+            breakdown: []
+          - category: social_instagram
+            count: '0'
+            percentage: null
+            breakdown: []
+          - category: social_tiktok
+            count: '0'
+            percentage: null
+            breakdown: []
+          - category: social_other
+            count: '0'
+            percentage: null
+            breakdown: []
+          - category: ai_chatgpt
+            count: '0'
+            percentage: null
+            breakdown: []
+          - category: ai_gemini
+            count: '0'
+            percentage: null
+            breakdown: []
+          - category: ai_claude
+            count: '0'
+            percentage: null
+            breakdown: []
+          - category: ai_other
+            count: '0'
+            percentage: null
+            breakdown: []
+          - category: external_other
+            count: '0'
+            percentage: null
+            breakdown: []
+          - category: direct_unknown
+            count: '3'
+            percentage: null
+            breakdown: []
+        days:
+          - day: '2020-01-01'
+            availability: incomplete
+            denominator: '3'
+            quality:
+              - sampled
+            updatedAt: '2020-01-05T00:00:00.000000Z'
+            classificationVersion: '1'
+            schemaVersion: '2'
+    TrafficWiki:
+      type: object
+      required:
+        - wikiIdentifier
+        - displayName
+        - language
+      properties:
+        wikiIdentifier:
+          $ref: '#/components/schemas/KPool.Common.Uuid'
+        displayName:
+          type: string
+          nullable: true
+          description: Current public resource-specific Wiki name (not the SEO title); null when unresolved. No draft data is exposed.
+        language:
+          type: string
+          nullable: true
     WikiDailySummaryReport:
       type: object
       required:
@@ -929,6 +1241,27 @@ components:
           $ref: '#/components/schemas/RegionalMetricReport'
         publications:
           $ref: '#/components/schemas/RegionalMetricReport'
+    WikiTrafficReport:
+      type: object
+      required:
+        - from
+        - to
+        - wiki
+        - inbound
+        - outbound
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        wiki:
+          $ref: '#/components/schemas/TrafficWiki'
+        inbound:
+          $ref: '#/components/schemas/TrafficDirectionReport'
+        outbound:
+          $ref: '#/components/schemas/TrafficDirectionReport'
   securitySchemes:
     SessionCookieAuth:
       type: apiKey

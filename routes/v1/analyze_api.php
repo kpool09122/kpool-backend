@@ -7,6 +7,7 @@ use Application\Http\Action\Analyze\Principal\Command\CreatePrincipal\CreatePrin
 use Application\Http\Action\Analyze\Principal\Query\GetCurrentPrincipal\GetCurrentPrincipalAction;
 use Application\Http\Action\Analyze\Wiki\Query\GetWikiDailySummaryReport\GetWikiDailySummaryReportAction;
 use Application\Http\Action\Analyze\Wiki\Query\GetWikiRegionalDailySummaryReport\GetWikiRegionalDailySummaryReportAction;
+use Application\Http\Action\Analyze\Wiki\Query\GetWikiTrafficReport\GetWikiTrafficReportAction;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth.api', 'account.active', 'principal.active', 'resolve.actor', 'resolve.account', 'rate-limit:screen,command'])->group(function () {
@@ -21,5 +22,6 @@ Route::middleware(['auth.api', 'account.active', 'principal.active', 'resolve.ac
     Route::get('/app/daily-summary', GetAppDailySummaryReportAction::class);
     Route::get('/app/regional-daily-summary', GetAppRegionalDailySummaryReportAction::class);
     Route::get('/wiki/daily-summary', GetWikiDailySummaryReportAction::class);
+    Route::get('/wiki/traffic', GetWikiTrafficReportAction::class);
     Route::get('/wiki/regional-daily-summary', GetWikiRegionalDailySummaryReportAction::class);
 });
