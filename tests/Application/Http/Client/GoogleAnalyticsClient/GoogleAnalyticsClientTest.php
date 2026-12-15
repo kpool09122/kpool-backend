@@ -13,6 +13,53 @@ use Tests\TestCase;
 
 class GoogleAnalyticsClientTest extends TestCase
 {
+    public function testCompatibilityChecksLivePropertyMetadataAndRequestedReport(): void
+    {
+        $http = new AnalyticsHttpStub();
+        $http->client()->assertCompatible(new RunReportRequest('2020-01-01', ['eventCount'], ['date', 'customEvent:wiki_id']));
+        self::assertCount(2, $http->requests);
+        self::assertStringEndsWith('/metadata', $http->requests[0]->getUri()->getPath());
+        self::assertStringEndsWith(':checkCompatibility', $http->requests[1]->getUri()->getPath());
+    }
+
+    public function testCompatibilityDerivesMetadataFieldsFromArbitraryNestedFilters(): void
+    {
+        $http = new AnalyticsHttpStub();
+        $http->propertyMetadataBody = '{"dimensions":[{"apiName":"date"},{"apiName":"countryId"},{"apiName":"deviceCategory"}],"metrics":[{"apiName":"eventCount"}]}';
+        $filter = FilterExpression::all(FilterExpression::exact('countryId', 'JP'), FilterExpression::negate(FilterExpression::any(FilterExpression::exact('deviceCategory', 'tablet'), FilterExpression::exact('countryId', 'US'))));
+        $http->client()->assertCompatible(new RunReportRequest('2020-01-01', ['eventCount'], ['date'], $filter));
+        self::assertCount(2, $http->requests);
+        self::assertStringContainsString('deviceCategory', (string) $http->requests[1]->getBody());
+    }
+
+    public function testCompatibilityRejectsUnregisteredFieldsUsedOnlyInFilters(): void
+    {
+        $http = new AnalyticsHttpStub();
+        $this->expectException(GoogleAnalyticsRequestFailedException::class);
+        $http->client()->assertCompatible(new RunReportRequest('2020-01-01', ['eventCount'], ['date'], FilterExpression::negate(FilterExpression::exact('customEvent:unregistered', 'value'))));
+    }
+
+    /** @return iterable<string,array{?string, ?string}> */
+    public static function invalidCompatibility(): iterable
+    {
+        yield 'unregistered' => ['{"dimensions":[],"metrics":[]}', null];
+        yield 'invalid json' => ['not-json', null];
+        yield 'invalid metadata shape' => ['{"dimensions":"secret","metrics":[]}', null];
+        yield 'missing compatibility' => [null, '{}'];
+        yield 'invalid compatibility shape' => [null, '{"dimensionCompatibilities":true}'];
+        yield 'incompatible' => [null, '{"dimensionCompatibilities":[{"dimensionMetadata":{"apiName":"date"},"compatibility":"INCOMPATIBLE"}]}'];
+    }
+
+    #[DataProvider('invalidCompatibility')]
+    public function testInvalidOrUnregisteredPropertyContractsFailClosed(?string $metadata, ?string $compatibility): void
+    {
+        $http = new AnalyticsHttpStub();
+        $http->propertyMetadataBody = $metadata;
+        $http->compatibilityBody = $compatibility;
+        $this->expectException(GoogleAnalyticsRequestFailedException::class);
+        $http->client()->assertCompatible(new RunReportRequest('2020-01-01', ['eventCount'], ['date', 'customEvent:wiki_id']));
+    }
+
     public function testCallerSuppliesArbitraryGa4MetricsDimensionsAndFilters(): void
     {
         $http = new AnalyticsHttpStub();

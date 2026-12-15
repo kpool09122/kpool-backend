@@ -8,6 +8,7 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
+use Psr\Log\LoggerInterface;
 use Source\Analyze\Shared\Domain\ValueObject\ReportingPeriod;
 use Source\Analyze\Shared\Domain\ValueObject\UtcDate;
 use Source\Analyze\Wiki\Application\UseCase\Command\ImportWikiDailySummary\ImportWikiDailySummaryInput;
@@ -21,22 +22,21 @@ class ImportWikiDailySummaryCommand extends Command
 
     protected $description = 'Import and atomically publish completed daily Wiki summaries';
 
-    public function handle(ImportWikiDailySummaryInterface $importWikiDailySummary): int
+    public function handle(ImportWikiDailySummaryInterface $importWikiDailySummary, LoggerInterface $logger): int
     {
         try {
             $now = Carbon::now('UTC')->toDateTimeImmutable();
             $from = $this->option('from');
             $to = $this->option('to');
-            $days = config('analyze.reimport_days');
             $maxPages = config('analyze.max_pages_per_day');
-            if (! is_int($days) || $days < 1 || $days > 366 || ! is_int($maxPages) || $maxPages < 1 || $maxPages > 100000) {
-                throw new InvalidArgumentException('Invalid Analyze reimport/page configuration.');
+            if (! is_int($maxPages) || $maxPages < 1 || $maxPages > 100000) {
+                throw new InvalidArgumentException('Invalid Analyze page configuration.');
             }
             if (($from === null) !== ($to === null) || ($from !== null && ! is_string($from)) || ($to !== null && ! is_string($to))) {
                 throw new InvalidArgumentException('Specify both --from and --to.');
             }
             $end = new UtcDate($to ?? $now->modify('-3 days')->format('Y-m-d'));
-            $start = new UtcDate($from ?? $end->instant()->modify('-' . ($days - 1) . ' days')->format('Y-m-d'));
+            $start = $from === null ? $end : new UtcDate($from);
             $period = new ReportingPeriod($start, $end, $now);
             $failed = false;
             foreach ($period->days() as $day) {
@@ -45,7 +45,19 @@ class ImportWikiDailySummaryCommand extends Command
                     DB::transaction(function () use ($importWikiDailySummary, $day, $maxPages, $output): void {
                         $importWikiDailySummary->process(new ImportWikiDailySummaryInput($day, Carbon::now('UTC')->toDateTimeImmutable(), $maxPages), $output);
                     });
-                    $this->line($day . ' complete summaries=' . $output->summaryCount());
+                    $failures = $output->failures();
+                    if ($output->summaryImported()) {
+                        $this->line($day . ' complete summaries=' . $output->summaryCount());
+                    }
+                    foreach ($failures as $dataset => $exception) {
+                        $logger->warning('Wiki daily dataset acquisition failed.', [
+                            'day' => (string) $day,
+                            'dataset' => $dataset,
+                            'exception' => $exception,
+                        ]);
+                        $this->error($day . ' missing dataset=' . $dataset);
+                        $failed = true;
+                    }
                 } catch (Throwable $exception) {
                     report($exception);
                     $this->error($day . ' summary import failed; published values retained.');

@@ -16,10 +16,28 @@ class MockGoogleAnalyticsClient implements GoogleAnalyticsClientInterface
     public const string WIKI_IDENTIFIER = '69200000-0000-7000-8000-000000000001';
     public const string TRANSLATION_SET_IDENTIFIER = '69200000-0000-7000-8000-000000000002';
 
+    public function assertCompatible(RunReportRequest $request): void
+    {
+        // Local fixture only, not evidence of registration in a real GA property.
+    }
+
     public function runReport(RunReportRequest $request): RunReportResponse
     {
         $day = str_replace('-', '', $request->day());
-        if (in_array('region', $request->dimensions(), true)) {
+        if (in_array('customEvent:analytics_schema_version', $request->dimensions(), true)) {
+            $dimensions = array_fill_keys($request->dimensions(), '(not set)');
+            $dimensions['date'] = $day;
+            $dimensions['customEvent:wiki_id'] = self::WIKI_IDENTIFIER;
+            $dimensions['customEvent:analytics_schema_version'] = '2';
+            if (in_array('pageReferrer', $request->dimensions(), true)) {
+                $dimensions['pageReferrer'] = 'https://www.google.com/';
+            } else {
+                $dimensions['customEvent:link_type'] = 'external';
+                $dimensions['customEvent:link_path'] = '/page';
+                $dimensions['customEvent:link_host'] = 'example.org';
+            }
+            $rows = [new AnalyticsReportRow($dimensions, ['eventCount' => '12'])];
+        } elseif (in_array('region', $request->dimensions(), true)) {
             $dimensions = ['date' => $day, 'countryId' => 'JP', 'region' => 'Tokyo', 'customEvent:wiki_id' => self::WIKI_IDENTIFIER, 'customEvent:wiki_translation_set_id' => self::TRANSLATION_SET_IDENTIFIER, 'customEvent:wiki_language' => 'ja'];
             $values = [];
             foreach ($request->metrics() as $metric) {

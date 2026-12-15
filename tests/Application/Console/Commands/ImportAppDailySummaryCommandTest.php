@@ -42,7 +42,7 @@ class ImportAppDailySummaryCommandTest extends TestCase
         $this->principalIdentifier = CreateAnalyzePrincipal::create()->principalIdentifier();
         Exceptions::fake();
 
-        config(['analyze.reimport_days' => 3, 'analyze.max_pages_per_day' => 1000]);
+        config(['analyze.max_pages_per_day' => 1000]);
     }
 
     public function testHistoricalReimportIsIdempotentAndPreservesTheEntityIdentifier(): void
@@ -140,15 +140,14 @@ class ImportAppDailySummaryCommandTest extends TestCase
         Exceptions::assertReportedCount(1);
     }
 
-    public function testDefaultWindowEndsAtUtcDMinusThree(): void
+    public function testDefaultImportOnlyFetchesUtcDMinusThree(): void
     {
         $this->travelTo(AnalyzeAppMetrics::now());
-        config(['analyze.reimport_days' => 2]);
-        $this->registerFetchService(['2026-10-29', '2026-10-30']);
+        $this->registerFetchService(['2026-10-30']);
         self::assertSame(0, Artisan::call('analyze:import-app-daily-summary'));
         $output = Artisan::output();
-        self::assertStringContainsString('2026-10-29 complete', $output);
         self::assertStringContainsString('2026-10-30 complete', $output);
+        self::assertSame(['2026-10-30'], SummaryModel::query()->pluck('day')->all());
         $this->travelBack();
     }
 
