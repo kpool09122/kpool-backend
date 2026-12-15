@@ -17,7 +17,11 @@ use Source\Analyze\Shared\Domain\ValueObject\ReportingPeriod;
 use Source\Analyze\Shared\Domain\ValueObject\UtcDate;
 use Source\Analyze\Wiki\Application\UseCase\Query\GetWikiDailySummaryReport\GetWikiDailySummaryReportInput;
 use Source\Analyze\Wiki\Application\UseCase\Query\GetWikiDailySummaryReport\GetWikiDailySummaryReportInterface;
+use Source\Analyze\Wiki\Application\UseCase\Query\GetWikiTrafficReport\GetWikiTrafficReportInput;
+use Source\Analyze\Wiki\Application\UseCase\Query\GetWikiTrafficReport\GetWikiTrafficReportInterface;
 use Source\Analyze\Wiki\Application\UseCase\Query\WikiDailySummaryReportReadModel;
+use Source\Analyze\Wiki\Application\UseCase\Query\WikiTrafficReportReadModel;
+use Source\Shared\Domain\ValueObject\WikiIdentifier;
 use Tests\Helper\AnalyzeAppMetrics;
 use Tests\Helper\CreateAccount;
 use Tests\Helper\CreateAnalyzePrincipal;
@@ -27,37 +31,38 @@ use Tests\TestCase;
 #[Group('useDb')]
 class AnalysisReportAuthorizationTest extends TestCase
 {
-    /** @return iterable<string, array{bool}> */
+    /** @return iterable<string, array{string}> */
     public static function contexts(): iterable
     {
-        yield 'App' => [false];
-        yield 'Wiki' => [true];
+        yield 'App' => ['app'];
+        yield 'Wiki' => ['wiki'];
+        yield 'Traffic' => ['traffic'];
     }
 
     #[DataProvider('contexts')]
-    public function testQueryRejectsCallersWithoutAnAnalyzePrincipal(bool $wiki): void
+    public function testQueryRejectsCallersWithoutAnAnalyzePrincipal(string $context): void
     {
         $this->expectException(UnauthorizedException::class);
-        $this->report($wiki, new PrincipalIdentifier(StrTestHelper::generateUuid()));
+        $this->report($context, new PrincipalIdentifier(StrTestHelper::generateUuid()));
     }
 
-    /** @return iterable<string, array{bool, string}> */
+    /** @return iterable<string, array{string, string}> */
     public static function revokedAccess(): iterable
     {
-        foreach (self::contexts() as $context => [$wiki]) {
+        foreach (self::contexts() as $name => [$context]) {
             foreach (['suspended', 'forced_stop', 'missing_grant', 'explicit_deny', 'deleted', 'foreign_group', 'foreign_role', 'foreign_policy'] as $scenario) {
-                yield $context . ': ' . $scenario => [$wiki, $scenario];
+                yield $name . ': ' . $scenario => [$context, $scenario];
             }
         }
     }
 
     #[DataProvider('revokedAccess')]
-    public function testQueryRechecksCurrentPermissionsOnEveryRequest(bool $wiki, string $scenario): void
+    public function testQueryRechecksCurrentPermissionsOnEveryRequest(string $context, string $scenario): void
     {
         $principal = CreateAnalyzePrincipal::create();
         $identifier = $principal->principalIdentifier();
-        $before = $this->report($wiki, $identifier)->toArray();
-        self::assertSame($before, $this->report($wiki, $identifier)->toArray());
+        $before = $this->report($context, $identifier)->toArray();
+        self::assertSame($before, $this->report($context, $identifier)->toArray());
         switch ($scenario) {
             case 'suspended':
             case 'forced_stop':
@@ -94,32 +99,35 @@ class AnalysisReportAuthorizationTest extends TestCase
                 $query->update(['account_id' => $otherAccount]);
         }
         $this->expectException(UnauthorizedException::class);
-        $this->report($wiki, $identifier);
+        $this->report($context, $identifier);
     }
 
     #[DataProvider('contexts')]
-    public function testAnUnenrolledPrincipalCannotReadAnotherCallersReport(bool $wiki): void
+    public function testAnUnenrolledPrincipalCannotReadAnotherCallersReport(string $context): void
     {
         $principal = CreateAnalyzePrincipal::create();
-        $this->report($wiki, $principal->principalIdentifier());
+        $this->report($context, $principal->principalIdentifier());
         $this->expectException(UnauthorizedException::class);
-        $this->report($wiki, new PrincipalIdentifier(StrTestHelper::generateUuid()));
+        $this->report($context, new PrincipalIdentifier(StrTestHelper::generateUuid()));
     }
 
     #[DataProvider('contexts')]
-    public function testAuthorizedPrincipalsCanReadTheSameReport(bool $wiki): void
+    public function testAuthorizedPrincipalsCanReadTheSameReport(string $context): void
     {
         $first = CreateAnalyzePrincipal::create();
         $second = CreateAnalyzePrincipal::create();
-        $expected = $this->report($wiki, $first->principalIdentifier())->toArray();
-        self::assertSame($expected, $this->report($wiki, $second->principalIdentifier())->toArray());
+        $expected = $this->report($context, $first->principalIdentifier())->toArray();
+        self::assertSame($expected, $this->report($context, $second->principalIdentifier())->toArray());
     }
 
-    private function report(bool $wiki, PrincipalIdentifier $principalIdentifier): AppDailySummaryReportReadModel|WikiDailySummaryReportReadModel
+    private function report(string $context, PrincipalIdentifier $principalIdentifier): AppDailySummaryReportReadModel|WikiDailySummaryReportReadModel|WikiTrafficReportReadModel
     {
         $day = new UtcDate('2020-01-01');
         $period = new ReportingPeriod($day, $day, AnalyzeAppMetrics::now());
-        if ($wiki) {
+        if ($context === 'traffic') {
+            return $this->app()->make(GetWikiTrafficReportInterface::class)->process(new GetWikiTrafficReportInput($principalIdentifier, $period, new WikiIdentifier('69200000-0000-7000-8000-000000000001')));
+        }
+        if ($context === 'wiki') {
             return $this->app()->make(GetWikiDailySummaryReportInterface::class)->process(new GetWikiDailySummaryReportInput($principalIdentifier, $period));
         }
 

@@ -121,7 +121,7 @@ class AuthenticatedRouteProtectionTest extends TestCase
         self::assertContains('principal.active', $enrollment->gatherMiddleware());
         self::assertContains('rate-limit:screen,command', $enrollment->gatherMiddleware());
         self::assertNotContains('resolve.analyze', $enrollment->gatherMiddleware());
-        foreach (['/api/v1/analyze/app/daily-summary', '/api/v1/analyze/wiki/daily-summary'] as $path) {
+        foreach (['/api/v1/analyze/app/daily-summary', '/api/v1/analyze/wiki/daily-summary', '/api/v1/analyze/wiki/traffic'] as $path) {
             $report = $this->routeFor('GET', $path);
             self::assertSame(['api', 'session', 'auth.api', 'account.active', 'principal.active', 'resolve.actor', 'resolve.account', 'resolve.analyze', 'rate-limit:screen,query'], $report->gatherMiddleware());
             self::assertContains(ResolveAnalyzeContext::class, $this->app()->make('router')->gatherRouteMiddleware($report));
