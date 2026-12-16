@@ -6,6 +6,7 @@ namespace Tests\Database\Seeders;
 
 use Database\Seeders\AnalyzeRegionalSampleSeeder;
 use Database\Seeders\AnalyzeSampleSeeder;
+use Database\Seeders\AnalyzeWikiTrafficSampleSeeder;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\MasterDataSeeder;
 use Database\Seeders\TestAccountSeeder;
@@ -22,7 +23,13 @@ class SeederEnvironmentTest extends TestCase
     {
         $this->app()->instance('env', $environment);
 
-        foreach ([MasterDataSeeder::class, TestAccountSeeder::class, WikiEditorSampleSeeder::class, AnalyzeSampleSeeder::class] as $class) {
+        foreach ([
+            MasterDataSeeder::class,
+            TestAccountSeeder::class,
+            WikiEditorSampleSeeder::class,
+            AnalyzeSampleSeeder::class,
+            AnalyzeWikiTrafficSampleSeeder::class,
+        ] as $class) {
             $seeder = Mockery::mock($class)->makePartial();
             $seeder->shouldReceive('run')->times($class === MasterDataSeeder::class || $samplesAllowed ? 1 : 0);
             $this->app()->instance($class, $seeder);
@@ -38,11 +45,13 @@ class SeederEnvironmentTest extends TestCase
     {
         $this->app()->instance('env', $environment);
         DB::shouldReceive('table')->never();
+        DB::shouldReceive('transaction')->never();
 
         $this->app()->make(TestAccountSeeder::class)->run();
         $this->app()->make(WikiEditorSampleSeeder::class)->run();
         $this->app()->make(AnalyzeSampleSeeder::class)->run();
         $this->app()->make(AnalyzeRegionalSampleSeeder::class)->run();
+        $this->app()->call([$this->app()->make(AnalyzeWikiTrafficSampleSeeder::class), 'run']);
     }
 
     /**
