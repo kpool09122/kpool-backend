@@ -17,6 +17,7 @@ class DatabaseSeeder extends Seeder
                 TestAccountSeeder::class,
                 WikiEditorSampleSeeder::class,
                 AnalyzeSampleSeeder::class,
+                AnalyzeWikiTrafficSampleSeeder::class,
             ]);
         }
     }
