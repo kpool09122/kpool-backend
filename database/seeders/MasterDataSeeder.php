@@ -19,6 +19,7 @@ class MasterDataSeeder extends Seeder
                 SiteManagementAuthorizationSeeder::class,
                 AnalyzeAuthorizationSeeder::class,
                 MonetizationAuthorizationSeeder::class,
+                AdvertisementAuthorizationSeeder::class,
             ]);
         });
     }
