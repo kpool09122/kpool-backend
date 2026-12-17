@@ -28,6 +28,7 @@ use Application\Providers\Identity\DomainServiceProvider as IdentityDomainServic
 use Application\Providers\Identity\EventServiceProvider as IdentityEventServiceProvider;
 use Application\Providers\Identity\UseCaseServiceProvider as IdentityUseCaseServiceProvider;
 use Application\Providers\Advertisement\DomainServiceProvider as AdvertisementDomainServiceProvider;
+use Application\Providers\Advertisement\UseCaseServiceProvider as AdvertisementUseCaseServiceProvider;
 use Application\Providers\Monetization\DomainServiceProvider as MonetizationDomainServiceProvider;
 use Application\Providers\Monetization\UseCaseServiceProvider as MonetizationUseCaseServiceProvider;
 use Application\Providers\McpServiceProvider;
@@ -58,6 +59,7 @@ $app = Application::configure(basePath: dirname(__DIR__))
                 Route::prefix('account')->group(base_path('routes/v1/account_api.php'));
                 Route::prefix('site-management')->group(base_path('routes/v1/site_management_api.php'));
                 Route::prefix('analyze')->group(base_path('routes/v1/analyze_api.php'));
+                Route::prefix('advertisement')->group(base_path('routes/v1/advertisement_api.php'));
                 Route::prefix('wiki')->group(base_path('routes/v1/wiki_api.php'));
             });
             Route::prefix('webhook')
@@ -98,6 +100,7 @@ $app = Application::configure(basePath: dirname(__DIR__))
 
         // Advertisement
         AdvertisementDomainServiceProvider::class,
+        AdvertisementUseCaseServiceProvider::class,
 
         // Monetization
         MonetizationDomainServiceProvider::class,
