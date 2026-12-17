@@ -7,12 +7,7 @@ namespace Database\Seeders;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
-use Source\Analyze\Principal\Application\UseCase\Command\CreatePrincipal\CreatePrincipalInput;
-use Source\Analyze\Principal\Application\UseCase\Command\CreatePrincipal\CreatePrincipalInterface;
-use Source\Analyze\Principal\Application\UseCase\Command\CreatePrincipal\CreatePrincipalOutput;
 use Source\Analyze\Shared\Domain\ValueObject\Metric;
-use Source\Shared\Domain\ValueObject\AccountIdentifier;
-use Source\Shared\Domain\ValueObject\IdentityIdentifier;
 use Symfony\Component\Uid\Uuid;
 
 /** Local/test fixtures for the Analyze globe, country/regional summaries and daily tables. */
@@ -23,12 +18,6 @@ class AnalyzeSampleSeeder extends Seeder
     // Two maximum six-month selections (184 days each), plus UTC/local date margin.
     public const int SAMPLE_DAYS = 370;
     private const string HISTORY_SUBJECT = 'Analyze sample';
-
-    /** @var list<array{principal: string, identity: string, account: string}> */
-    private const array ACCOUNTS = [
-        ['principal' => '01965bb2-bcc9-7c6f-8b90-89f7f217fa03', 'identity' => '01965bb2-bcc9-7c6f-8b90-89f7f217fa02', 'account' => '01965bb2-bcc9-7c6f-8b90-89f7f217fa01'],
-        ['principal' => '01965bb2-bcc9-7c6f-8b90-89f7f217fa08', 'identity' => '01965bb2-bcc9-7c6f-8b90-89f7f217fa07', 'account' => '01965bb2-bcc9-7c6f-8b90-89f7f217fa06'],
-    ];
 
     /** @var array<string, array{int, int, int, int, int}> Views, viewers, average seconds, submissions, publications. */
     private const array COUNTRIES = [
@@ -64,18 +53,14 @@ class AnalyzeSampleSeeder extends Seeder
             return;
         }
 
-        if (DB::table('account_principals')->whereIn('id', array_column(self::ACCOUNTS, 'principal'))->count() !== count(self::ACCOUNTS)) {
-            $this->call([MasterDataSeeder::class, TestAccountSeeder::class]);
-        }
-        $this->call(AnalyzeAuthorizationSeeder::class);
-
         $now = CarbonImmutable::now('UTC');
         $end = $now->startOfDay()->subDays(3);
         $start = $end->subDays(self::SAMPLE_DAYS - 1);
 
         $revision = $this->identifier("revision:{$now->toISOString()}");
         DB::transaction(function () use ($revision, $start): void {
-            $this->enableSampleAccounts();
+            // Keep distinct actors for operation counts without creating accounts.
+            $actorIds = [$this->identifier('history:actor:1'), $this->identifier('history:actor:2')];
             $wikis = $this->seedWikis($start->subWeek());
             $this->removePreviousSamples(array_column($wikis, 'id'));
             for ($index = 0; $index < self::SAMPLE_DAYS; $index++) {
@@ -112,7 +97,6 @@ class AnalyzeSampleSeeder extends Seeder
                         $regions = AnalyzeRegionalSampleSeeder::regions($country);
                         foreach (['draft_status_change' => $submissions, 'publish' => $publications] as $action => $count) {
                             for ($event = 0; $event < $count; $event++) {
-                                $actor = self::ACCOUNTS[($index + $wikiIndex + $event) % count(self::ACCOUNTS)];
                                 $histories[] = [
                                     'id' => $this->identifier("history:{$day->toDateString()}:{$wiki['id']}:$country:$action:$event"),
                                     'action_type' => $action,
@@ -120,8 +104,7 @@ class AnalyzeSampleSeeder extends Seeder
                                     'translation_set_identifier' => $wiki['translationSet'],
                                     'language' => $wiki['language'],
                                     'resource_type' => 'group',
-                                    'actor_id' => $actor['principal'],
-                                    'actor_identity_id' => $actor['identity'],
+                                    'actor_id' => $actorIds[($index + $wikiIndex + $event) % count($actorIds)],
                                     'subject_name' => self::HISTORY_SUBJECT,
                                     'from_status' => $action === 'draft_status_change' ? 'draft' : null,
                                     'to_status' => $action === 'draft_status_change' ? 'under_review' : null,
@@ -149,20 +132,6 @@ class AnalyzeSampleSeeder extends Seeder
         $this->command?->info("Analyze samples: {$start->toDateString()} through {$end->toDateString()} (UTC). Search Wiki names for 分析サンプル / Analyze Sample.");
     }
 
-    private function enableSampleAccounts(): void
-    {
-        $createPrincipal = app(CreatePrincipalInterface::class);
-        foreach (self::ACCOUNTS as $account) {
-            if (DB::table('analyze_principals')->where('identity_id', $account['identity'])->where('account_id', $account['account'])->exists()) {
-                continue;
-            }
-            $createPrincipal->process(
-                new CreatePrincipalInput(new IdentityIdentifier($account['identity']), new AccountIdentifier($account['account'])),
-                new CreatePrincipalOutput(),
-            );
-        }
-    }
-
     /** @return list<array{id: string, translationSet: string, language: string, weight: int}> */
     private function seedWikis(CarbonImmutable $publishedAt): array
     {
@@ -175,7 +144,7 @@ class AnalyzeSampleSeeder extends Seeder
                     [
                         'id' => $id, 'translation_set_identifier' => $translationSet, 'language' => $language,
                         'resource_type' => 'group', 'slug' => "gr-analyze-sample-$topic", 'sections' => '[]',
-                        'version' => 1, 'editor_id' => self::ACCOUNTS[0]['principal'],
+                        'version' => 1, 'editor_id' => null,
                         'published_at' => $publishedAt, 'created_at' => $publishedAt, 'updated_at' => $publishedAt,
                     ],
                 ], ['id']);

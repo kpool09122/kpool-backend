@@ -7,7 +7,6 @@ namespace Tests\SiteManagement\Principal;
 use Database\Seeders\AccountAuthorizationSeeder;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\SiteManagementAuthorizationSeeder;
-use Database\Seeders\TestAccountSeeder;
 use Database\Seeders\WikiEditorSampleSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -190,14 +189,23 @@ class PrincipalLifecycleTest extends TestCase
 
     public function testSeedersProvisionOwnersAsAdministratorsAndPreserveExistingMemberships(): void
     {
+        $identity = new IdentityIdentifier(StrTestHelper::generateUuid());
+        $email = new Email((string) $identity.'@example.com');
+        CreateIdentity::create($identity, ['email' => (string) $email]);
+        $this->app()->make(CreateAccountInterface::class)->process(
+            new CreateAccountInput($email, new AccountName('Existing account'), $identity),
+            new CreateAccountOutput(),
+        );
+
         $seeder = $this->app()->make(DatabaseSeeder::class);
         $seeder->setContainer($this->app());
         $seeder->run();
+        $this->assertDatabaseCount('accounts', 1);
+        $this->assertDatabaseCount('identities', 1);
         $first = DB::table('site_management_principals')->orderBy('id')->pluck('id')->all();
         $memberships = DB::table('site_management_principal_group_memberships')->orderBy('principal_id')->get()->all();
         $attachments = DB::table('site_management_principal_group_role_attachments')->orderBy('role_id')->get()->all();
         $this->app()->make(SiteManagementAuthorizationSeeder::class)->run();
-        $this->app()->make(TestAccountSeeder::class)->run();
         $this->app()->make(WikiEditorSampleSeeder::class)->run();
         $this->assertSame($first, DB::table('site_management_principals')->orderBy('id')->pluck('id')->all());
         $this->assertSame(DB::table('account_principals')->count(), count($first));

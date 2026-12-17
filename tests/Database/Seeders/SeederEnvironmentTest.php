@@ -9,7 +9,6 @@ use Database\Seeders\AnalyzeSampleSeeder;
 use Database\Seeders\AnalyzeWikiTrafficSampleSeeder;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\MasterDataSeeder;
-use Database\Seeders\TestAccountSeeder;
 use Database\Seeders\WikiEditorSampleSeeder;
 use Illuminate\Support\Facades\DB;
 use Mockery;
@@ -25,7 +24,6 @@ class SeederEnvironmentTest extends TestCase
 
         foreach ([
             MasterDataSeeder::class,
-            TestAccountSeeder::class,
             WikiEditorSampleSeeder::class,
             AnalyzeSampleSeeder::class,
             AnalyzeWikiTrafficSampleSeeder::class,
@@ -47,7 +45,6 @@ class SeederEnvironmentTest extends TestCase
         DB::shouldReceive('table')->never();
         DB::shouldReceive('transaction')->never();
 
-        $this->app()->make(TestAccountSeeder::class)->run();
         $this->app()->make(WikiEditorSampleSeeder::class)->run();
         $this->app()->make(AnalyzeSampleSeeder::class)->run();
         $this->app()->make(AnalyzeRegionalSampleSeeder::class)->run();
