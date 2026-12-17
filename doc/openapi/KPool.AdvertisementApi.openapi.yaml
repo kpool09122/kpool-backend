@@ -1,0 +1,286 @@
+openapi: 3.0.0
+info:
+  title: k-pool Advertisement API
+  version: 0.0.0
+tags: []
+paths:
+  /activation:
+    post:
+      operationId: ActivationOperations_activateAdvertisement
+      description: Explicitly enable Advertisement for the original authenticated identity and current effective Account. No identity or account input is accepted. Requires an active corporation Account and active direct membership. All members join Default with General; Account Owners also join Owners with Owner. Duplicate enrollment returns 409 without restoring status or permissions. Does not register an advertiser, review documents, register cards or authorize ad publication.
+      parameters: []
+      responses:
+        '201':
+          description: The request has succeeded and a new resource has been created as a result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrincipalSummary'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '403':
+          description: Access is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '409':
+          description: The request conflicts with the current state of the server.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '419':
+          description: Client error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '429':
+          description: Client error
+          headers:
+            Retry-After:
+              required: true
+              schema:
+                type: integer
+                format: int32
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '503':
+          description: Service unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+      security:
+        - SessionCookieAuth: []
+  /principal/me:
+    get:
+      operationId: PrincipalOperations_getCurrentPrincipal
+      description: Return the original authenticated identity's Advertisement principal for the current effective Account. No arbitrary account selection is accepted. Requires direct membership in the selected corporation Account (403 otherwise); returns 404 when eligible but not enabled. Account, Account Principal and Advertisement Principal suspension does not prevent reading this snapshot. Does not require group management permissions.
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrincipalSnapshot'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '403':
+          description: Access is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '429':
+          description: Client error
+          headers:
+            Retry-After:
+              required: true
+              schema:
+                type: integer
+                format: int32
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '503':
+          description: Service unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+      security:
+        - SessionCookieAuth: []
+components:
+  schemas:
+    KPool.Common.PrincipalStatusConflictProblem:
+      type: object
+      required:
+        - code
+      properties:
+        code:
+          type: string
+          enum:
+            - last_active_manager
+            - principal_status_change_forbidden
+          description: 'last_active_manager: the final state loses the last reachable active permission manager. principal_status_change_forbidden: a forced-stop lifecycle transition was requested.'
+      allOf:
+        - $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+      description: Atomic Principal membership/status save rejected. No submitted group or Principal change is committed.
+    KPool.Common.ProblemDetails:
+      type: object
+      properties:
+        type:
+          type: string
+          description: URI reference identifying the problem type.
+        status:
+          type: integer
+          format: int32
+          description: HTTP status code.
+        title:
+          type: string
+          description: Short error title.
+        detail:
+          type: string
+          description: Human-readable error detail.
+        instance:
+          type: string
+          description: URI reference identifying the specific occurrence.
+        code:
+          type: string
+          description: 'Machine-readable application error code. Internal API Bearer errors: 401 authentication_required for malformed, expired, revoked, wrong-audience tokens or a missing Identity; 403 insufficient_scope for a missing route scope; 403 oauth_route_not_allowed for non-allowlisted method/route pairs. Internal API token configuration failures return 500, not 401. Cookie-only mutations can return 419 csrf_token_mismatch. Authenticated endpoints use authentication_required for a missing or invalid login session, and recent_authentication_required when the current identity and login session lack valid recent authentication. Both return 401; clients must use this code rather than matching detail text. A non-active Principal returns 403 with principal_inactive, distinct from ordinary permission denial. Bulk Principal membership/status saves return 409 with last_active_manager if the final state leaves no reachable active permission manager, or principal_status_change_forbidden if a forbidden lifecycle transition is requested. Neither conflict commits any membership or status changes.'
+      description: RFC 9457 Problem Details payload shared by JSON error responses.
+    KPool.Common.Uuid:
+      type: string
+      format: uuid
+      description: UUID identifier.
+    PrincipalConditionClause:
+      type: object
+      required:
+        - field
+        - operator
+        - value
+      properties:
+        field:
+          type: string
+          enum:
+            - resource:accountId
+        operator:
+          type: string
+          enum:
+            - eq
+            - ne
+            - in
+            - not_in
+        value:
+          anyOf:
+            - type: string
+            - type: array
+              items:
+                type: string
+    PrincipalPolicyStatement:
+      type: object
+      required:
+        - effect
+        - actions
+        - resourceTypes
+        - condition
+      properties:
+        effect:
+          type: string
+          enum:
+            - allow
+            - deny
+        actions:
+          type: array
+          items:
+            type: string
+            enum:
+              - principal_group_read
+              - principal_group_manage
+        resourceTypes:
+          type: array
+          items:
+            type: string
+            enum:
+              - principal_group
+        condition:
+          type: object
+          properties:
+            clauses:
+              type: array
+              items:
+                $ref: '#/components/schemas/PrincipalConditionClause'
+          required:
+            - clauses
+          nullable: true
+    PrincipalPolicySummary:
+      type: object
+      required:
+        - policyIdentifier
+        - name
+        - statements
+      properties:
+        policyIdentifier:
+          $ref: '#/components/schemas/KPool.Common.Uuid'
+        name:
+          type: string
+        statements:
+          type: array
+          items:
+            $ref: '#/components/schemas/PrincipalPolicyStatement'
+    PrincipalSnapshot:
+      type: object
+      required:
+        - principalIdentifier
+        - identityIdentifier
+        - status
+        - policies
+      properties:
+        principalIdentifier:
+          $ref: '#/components/schemas/KPool.Common.Uuid'
+        identityIdentifier:
+          $ref: '#/components/schemas/KPool.Common.Uuid'
+        status:
+          type: string
+          enum:
+            - active
+            - suspended
+            - forced_stop
+        policies:
+          type: array
+          items:
+            $ref: '#/components/schemas/PrincipalPolicySummary'
+          description: Granted policies deduplicated and ordered by policy identifier. This snapshot does not grant data access or override Deny or suspension.
+    PrincipalSummary:
+      type: object
+      required:
+        - principalIdentifier
+        - identityIdentifier
+      properties:
+        principalIdentifier:
+          $ref: '#/components/schemas/KPool.Common.Uuid'
+        identityIdentifier:
+          $ref: '#/components/schemas/KPool.Common.Uuid'
+      description: Authorization principal created for the original authenticated identity in the effective Account. This is not a billing account or a payment capability.
+  securitySchemes:
+    SessionCookieAuth:
+      type: apiKey
+      in: cookie
+      name: k-pool_session
+      description: 'Authenticated Laravel session cookie. Obtain it through the login flow and retain it for authenticated requests. Session API mutations also require CSRF protection: initialize it with GET /api/v1/identity/auth/csrf-token and send the URL-decoded XSRF-TOKEN cookie value in X-XSRF-TOKEN.'
+servers:
+  - url: /api/v1/advertisement
+    description: Laravel route prefix from bootstrap/app.php.
+    variables: {}

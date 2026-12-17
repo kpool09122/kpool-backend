@@ -65,8 +65,24 @@ class AuthenticatedRouteProtectionTest extends TestCase
             ->prefix('api/v1/site-management')
             ->group($routePath('site_management_api.php'));
         RouteFacade::middleware(['api', 'session'])->prefix('api/v1/analyze')->group($routePath('analyze_api.php'));
+        RouteFacade::middleware(['api', 'session'])->prefix('api/v1/advertisement')->group($routePath('advertisement_api.php'));
         RouteFacade::prefix('webhook')
             ->group(__DIR__ . '/../../../routes/webhook.php');
+    }
+
+    public function testAdvertisementRoutesRequireAuthenticationAndActivationIsNotASnapshotGate(): void
+    {
+        $routes = array_values(array_filter(RouteFacade::getRoutes()->getRoutes(), static fn (Route $route): bool => str_starts_with($route->uri(), 'api/v1/advertisement/')));
+        self::assertCount(2, $routes);
+        foreach ($routes as $route) {
+            foreach (['auth.api', 'resolve.actor', 'resolve.account'] as $middleware) {
+                self::assertContains($middleware, $route->gatherMiddleware());
+            }
+        }
+        $snapshot = $this->routeFor('GET', '/api/v1/advertisement/principal/me');
+        self::assertSame(['api', 'session', 'auth.api', 'resolve.actor', 'resolve.account', 'rate-limit:screen,query'], $snapshot->gatherMiddleware());
+        $activation = $this->routeFor('POST', '/api/v1/advertisement/activation');
+        self::assertSame(['api', 'session', 'auth.api', 'account.active', 'principal.active', 'resolve.actor', 'resolve.account', 'rate-limit:screen,command'], $activation->gatherMiddleware());
     }
 
     public function testAllSnapshotChangeRoutesHaveAuthenticationContextAndCorrectRateLimit(): void

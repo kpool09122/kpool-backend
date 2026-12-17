@@ -9,6 +9,7 @@ use Application\Providers\Account\DomainServiceProvider as AccountDomainServiceP
 use Application\Providers\Account\EventServiceProvider as AccountEventServiceProvider;
 use Application\Providers\Account\UseCaseServiceProvider as AccountUseCaseServiceProvider;
 use Application\Providers\Advertisement\DomainServiceProvider as AdvertisementDomainServiceProvider;
+use Application\Providers\Advertisement\UseCaseServiceProvider as AdvertisementUseCaseServiceProvider;
 use Application\Providers\Analyze\DomainServiceProvider as AnalyzeDomainServiceProvider;
 use Application\Providers\Analyze\EventServiceProvider as AnalyzeEventServiceProvider;
 use Application\Providers\Analyze\UseCaseServiceProvider as AnalyzeUseCaseServiceProvider;
@@ -78,6 +79,7 @@ abstract class TestCase extends OrchestraTestCase
             AccountEventServiceProvider::class,
             MonetizationUseCaseServiceProvider::class,
             AdvertisementDomainServiceProvider::class,
+            AdvertisementUseCaseServiceProvider::class,
             MonetizationDomainServiceProvider::class,
             ClientServiceProvider::class,
         ];
