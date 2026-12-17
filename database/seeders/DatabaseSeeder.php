@@ -14,7 +14,6 @@ class DatabaseSeeder extends Seeder
 
         if (app()->environment(['local', 'testing'])) {
             $this->call([
-                TestAccountSeeder::class,
                 WikiEditorSampleSeeder::class,
                 AnalyzeSampleSeeder::class,
                 AnalyzeWikiTrafficSampleSeeder::class,

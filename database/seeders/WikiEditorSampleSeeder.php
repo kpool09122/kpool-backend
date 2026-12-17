@@ -20,7 +20,6 @@ class WikiEditorSampleSeeder extends Seeder
     private const string GROUP_PUBLISHED_WIKI_ID = '01965bb2-bcc9-7c6f-8b90-89f7f217f001';
     private const string GROUP_DRAFT_WIKI_ID = '01965bb2-bcc9-7c6f-8b90-89f7f217f002';
     private const string GROUP_TRANSLATION_SET_ID = '01965bb2-bcc9-7c6f-8b90-89f7f217f003';
-    private const string EDITOR_ID = '01965bb2-bcc9-7c6f-8b90-89f7f217fa03';
 
     /**
      * Repo 内にフロントの mock fixture は見当たらないため、
@@ -254,7 +253,7 @@ class WikiEditorSampleSeeder extends Seeder
                 'theme_color' => '#fe5f8f',
                 'version' => 1,
                 'owner_account_id' => null,
-                'editor_id' => self::EDITOR_ID,
+                'editor_id' => null,
                 'approver_id' => null,
                 'merger_id' => null,
                 'source_editor_id' => null,
@@ -301,7 +300,7 @@ class WikiEditorSampleSeeder extends Seeder
                 'sections' => $this->groupSections('Draft sample for checking the TWICE group wiki editor state.'),
                 'theme_color' => '#fe5f8f',
                 'status' => 'pending',
-                'editor_id' => self::EDITOR_ID,
+                'editor_id' => null,
                 'approver_id' => null,
                 'merger_id' => null,
                 'source_editor_id' => null,
@@ -366,7 +365,7 @@ class WikiEditorSampleSeeder extends Seeder
                 'theme_color' => '#fe5f8f',
                 'version' => 1,
                 'owner_account_id' => null,
-                'editor_id' => self::EDITOR_ID,
+                'editor_id' => null,
                 'approver_id' => null,
                 'merger_id' => null,
                 'source_editor_id' => null,
@@ -442,7 +441,7 @@ class WikiEditorSampleSeeder extends Seeder
                 'sections' => $this->talentSections($talent['name'], true),
                 'theme_color' => '#fe5f8f',
                 'status' => 'pending',
-                'editor_id' => self::EDITOR_ID,
+                'editor_id' => null,
                 'approver_id' => null,
                 'merger_id' => null,
                 'source_editor_id' => null,

@@ -17,8 +17,6 @@ use Source\Shared\Domain\ValueObject\WikiIdentifier;
 
 class AnalyzeWikiTrafficSampleSeeder extends Seeder
 {
-    private const string EDITOR_ID = '01965bb2-bcc9-7c6f-8b90-89f7f217fa03';
-
     private const array TOPICS = [
         'stage' => ['ja' => '流入分析サンプル・ステージ', 'en' => 'Traffic Sample Stage', 'ko' => '유입 분석 샘플 스테이지'],
         'studio' => ['ja' => '流入分析サンプル・スタジオ', 'en' => 'Traffic Sample Studio', 'ko' => '유입 분석 샘플 스튜디오'],
@@ -36,10 +34,6 @@ class AnalyzeWikiTrafficSampleSeeder extends Seeder
     ): void {
         if (! app()->environment(['local', 'testing'])) {
             return;
-        }
-
-        if (! DB::table('account_principals')->where('id', self::EDITOR_ID)->exists()) {
-            $this->call(AnalyzeSampleSeeder::class);
         }
 
         $end = CarbonImmutable::today('UTC')->subDays(3);
@@ -106,7 +100,6 @@ class AnalyzeWikiTrafficSampleSeeder extends Seeder
             'slug' => "gr-traffic-sample-{$topic}",
             'sections' => '[]',
             'version' => 1,
-            'editor_id' => self::EDITOR_ID,
             'published_at' => $publishedAt,
             'created_at' => $publishedAt,
             'updated_at' => $publishedAt,

@@ -100,7 +100,7 @@ php artisan db:seed --class='Database\Seeders\MasterDataSeeder' --force
 | --- | --- | --- |
 | `MasterDataSeeder` | マスターのみ | マスターのみ |
 | `DatabaseSeeder`（`db:seed`の既定） | マスターとサンプル | マスターのみ |
-| `TestAccountSeeder` / `WikiEditorSampleSeeder` を直接指定 | サンプルを投入 | 何も投入しない |
+| `WikiEditorSampleSeeder` / `AnalyzeSampleSeeder` / `AnalyzeWikiTrafficSampleSeeder` を直接指定 | サンプルを投入 | 何も投入しない |
 
 `--force` は本番確認プロンプトの省略であり、サンプル投入を許可する設定ではない。
 

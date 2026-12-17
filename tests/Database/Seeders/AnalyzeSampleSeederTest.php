@@ -13,7 +13,6 @@ use Source\Analyze\App\Application\UseCase\Query\GetAppDailySummaryReport\GetApp
 use Source\Analyze\App\Application\UseCase\Query\GetAppRegionalDailySummaryReport\GetAppRegionalDailySummaryReportInput;
 use Source\Analyze\App\Infrastructure\Query\GetAppDailySummaryReport;
 use Source\Analyze\App\Infrastructure\Query\GetAppRegionalDailySummaryReport;
-use Source\Analyze\Principal\Domain\ValueObject\PrincipalIdentifier;
 use Source\Analyze\Shared\Domain\ValueObject\RegionalSelection;
 use Source\Analyze\Shared\Domain\ValueObject\ReportingPeriod;
 use Source\Analyze\Shared\Domain\ValueObject\UtcDate;
@@ -23,6 +22,7 @@ use Source\Analyze\Wiki\Infrastructure\Query\GetWikiDailySummaryReport;
 use Source\Analyze\Wiki\Infrastructure\Query\GetWikiRegionalDailySummaryReport;
 use Source\Shared\Domain\ValueObject\CountryCode;
 use Symfony\Component\Uid\Uuid;
+use Tests\Helper\CreateAnalyzePrincipal;
 use Tests\TestCase;
 
 #[Group('useDb')]
@@ -40,9 +40,9 @@ class AnalyzeSampleSeederTest extends TestCase
             'revision' => $importRevision, 'updated_at' => $now,
         ]);
         $this->seed(AnalyzeSampleSeeder::class);
-        $principalId = DB::table('analyze_principals')->value('id');
-        self::assertIsString($principalId);
-        $principal = new PrincipalIdentifier($principalId);
+        $this->assertDatabaseCount('accounts', 0);
+        $this->assertDatabaseCount('identities', 0);
+        $principal = CreateAnalyzePrincipal::create()->principalIdentifier();
         $period = new ReportingPeriod(new UtcDate($start->toDateString()), new UtcDate($end->toDateString()), $now);
         $countries = DB::table('analyze_regional_daily_summaries')->distinct()->orderBy('country')->pluck('country')->all();
         self::assertSame(['CN', 'JP', 'US'], $countries);
