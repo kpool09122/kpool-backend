@@ -1,0 +1,41 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Application\Providers\Advertisement;
+
+use Illuminate\Support\ServiceProvider;
+use Source\Advertisement\Principal\Domain\Factory\PolicyFactoryInterface;
+use Source\Advertisement\Principal\Domain\Factory\PrincipalFactoryInterface;
+use Source\Advertisement\Principal\Domain\Factory\PrincipalGroupFactoryInterface;
+use Source\Advertisement\Principal\Domain\Factory\RoleFactoryInterface;
+use Source\Advertisement\Principal\Domain\Repository\PolicyRepositoryInterface;
+use Source\Advertisement\Principal\Domain\Repository\PrincipalGroupRepositoryInterface;
+use Source\Advertisement\Principal\Domain\Repository\PrincipalRepositoryInterface;
+use Source\Advertisement\Principal\Domain\Repository\RoleRepositoryInterface;
+use Source\Advertisement\Principal\Domain\Service\PolicyEvaluatorInterface;
+use Source\Advertisement\Principal\Infrastructure\Factory\PolicyFactory;
+use Source\Advertisement\Principal\Infrastructure\Factory\PrincipalFactory;
+use Source\Advertisement\Principal\Infrastructure\Factory\PrincipalGroupFactory;
+use Source\Advertisement\Principal\Infrastructure\Factory\RoleFactory;
+use Source\Advertisement\Principal\Infrastructure\Repository\PolicyRepository;
+use Source\Advertisement\Principal\Infrastructure\Repository\PrincipalGroupRepository;
+use Source\Advertisement\Principal\Infrastructure\Repository\PrincipalRepository;
+use Source\Advertisement\Principal\Infrastructure\Repository\RoleRepository;
+use Source\Advertisement\Principal\Infrastructure\Service\PolicyEvaluator;
+
+class DomainServiceProvider extends ServiceProvider
+{
+    public function boot(): void
+    {
+        $this->app->singleton(PrincipalFactoryInterface::class, PrincipalFactory::class);
+        $this->app->singleton(PrincipalGroupFactoryInterface::class, PrincipalGroupFactory::class);
+        $this->app->singleton(RoleFactoryInterface::class, RoleFactory::class);
+        $this->app->singleton(PolicyFactoryInterface::class, PolicyFactory::class);
+        $this->app->singleton(PrincipalRepositoryInterface::class, PrincipalRepository::class);
+        $this->app->singleton(PrincipalGroupRepositoryInterface::class, PrincipalGroupRepository::class);
+        $this->app->singleton(RoleRepositoryInterface::class, RoleRepository::class);
+        $this->app->singleton(PolicyRepositoryInterface::class, PolicyRepository::class);
+        $this->app->singleton(PolicyEvaluatorInterface::class, PolicyEvaluator::class);
+    }
+}

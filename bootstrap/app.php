@@ -27,6 +27,7 @@ use Application\Providers\ClientServiceProvider;
 use Application\Providers\Identity\DomainServiceProvider as IdentityDomainServiceProvider;
 use Application\Providers\Identity\EventServiceProvider as IdentityEventServiceProvider;
 use Application\Providers\Identity\UseCaseServiceProvider as IdentityUseCaseServiceProvider;
+use Application\Providers\Advertisement\DomainServiceProvider as AdvertisementDomainServiceProvider;
 use Application\Providers\Monetization\DomainServiceProvider as MonetizationDomainServiceProvider;
 use Application\Providers\Monetization\UseCaseServiceProvider as MonetizationUseCaseServiceProvider;
 use Application\Providers\McpServiceProvider;
@@ -94,6 +95,9 @@ $app = Application::configure(basePath: dirname(__DIR__))
         IdentityDomainServiceProvider::class,
         IdentityUseCaseServiceProvider::class,
         IdentityEventServiceProvider::class,
+
+        // Advertisement
+        AdvertisementDomainServiceProvider::class,
 
         // Monetization
         MonetizationDomainServiceProvider::class,
