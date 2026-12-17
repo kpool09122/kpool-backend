@@ -7,14 +7,23 @@ namespace Application\Providers\Advertisement;
 use Illuminate\Support\ServiceProvider;
 use Source\Advertisement\Application\UseCase\Command\ActivateAdvertisement\ActivateAdvertisement;
 use Source\Advertisement\Application\UseCase\Command\ActivateAdvertisement\ActivateAdvertisementInterface;
+use Source\Advertisement\Principal\Application\UseCase\Command\UpdatePrincipalGroupMembers\UpdatePrincipalGroupMembers;
+use Source\Advertisement\Principal\Application\UseCase\Command\UpdatePrincipalGroupMembers\UpdatePrincipalGroupMembersInterface;
 use Source\Advertisement\Principal\Application\UseCase\Query\GetCurrentPrincipal\GetCurrentPrincipalInterface;
+use Source\Advertisement\Principal\Application\UseCase\Query\ListMembers\ListMembersInterface;
+use Source\Advertisement\Principal\Application\UseCase\Query\ListPrincipalGroups\ListPrincipalGroupsInterface;
 use Source\Advertisement\Principal\Infrastructure\Query\GetCurrentPrincipal;
+use Source\Advertisement\Principal\Infrastructure\Query\ListMembers;
+use Source\Advertisement\Principal\Infrastructure\Query\ListPrincipalGroups;
 
 class UseCaseServiceProvider extends ServiceProvider
 {
     public function boot(): void
     {
         $this->app->singleton(ActivateAdvertisementInterface::class, ActivateAdvertisement::class);
+        $this->app->singleton(UpdatePrincipalGroupMembersInterface::class, UpdatePrincipalGroupMembers::class);
+        $this->app->singleton(ListMembersInterface::class, ListMembers::class);
+        $this->app->singleton(ListPrincipalGroupsInterface::class, ListPrincipalGroups::class);
         $this->app->singleton(GetCurrentPrincipalInterface::class, GetCurrentPrincipal::class);
     }
 }
