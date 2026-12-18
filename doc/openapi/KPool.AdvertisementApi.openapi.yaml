@@ -529,6 +529,7 @@ components:
         - principalIdentifier
         - identityIdentifier
         - status
+        - accountPrincipalCount
         - policies
       properties:
         principalIdentifier:
@@ -541,6 +542,11 @@ components:
             - active
             - suspended
             - forced_stop
+        accountPrincipalCount:
+          type: integer
+          format: int32
+          minimum: 1
+          description: Number of Advertisement principals belonging to the current account, including the current principal and suspended or forcibly stopped principals.
         policies:
           type: array
           items:

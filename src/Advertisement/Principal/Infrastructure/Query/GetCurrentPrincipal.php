@@ -43,6 +43,9 @@ readonly class GetCurrentPrincipal implements GetCurrentPrincipalInterface
             identityIdentifier: $principal->identity_id,
             status: $principal->status,
             policies: $this->policies($principal),
+            accountPrincipalCount: PrincipalModel::query()
+                ->where('account_id', $principal->account_id)
+                ->count(),
         );
     }
 
