@@ -112,6 +112,7 @@ class GetCurrentPrincipalTest extends TestCase
         CreateIdentity::create($otherIdentity, ['email' => 'another@example.com']);
         $this->membership($otherIdentity, $account);
         $otherIdentityInput = new GetCurrentPrincipalInput($otherIdentity, $account);
+
         try {
             $query->process($otherIdentityInput);
             self::fail('An unenrolled member must not reuse another identity’s principal.');
