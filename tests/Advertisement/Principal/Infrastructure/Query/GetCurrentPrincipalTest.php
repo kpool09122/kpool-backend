@@ -104,12 +104,25 @@ class GetCurrentPrincipalTest extends TestCase
             self::assertSame(1, DB::table('advertisement_principals')->count());
         }
         $this->app()->make(ActivateAdvertisementInterface::class)->process(new ActivateAdvertisementInput($identity, $otherAccount), new ActivateAdvertisementOutput());
-        self::assertNotSame($query->process(new GetCurrentPrincipalInput($identity, $account))->principalIdentifier, $query->process(new GetCurrentPrincipalInput($identity, $otherAccount))->principalIdentifier);
+        $input = new GetCurrentPrincipalInput($identity, $account);
+        $otherInput = new GetCurrentPrincipalInput($identity, $otherAccount);
+        self::assertNotSame($query->process($input)->principalIdentifier, $query->process($otherInput)->principalIdentifier);
+        self::assertSame(1, $query->process($input)->accountPrincipalCount);
         $otherIdentity = new IdentityIdentifier(StrTestHelper::generateUuid());
         CreateIdentity::create($otherIdentity, ['email' => 'another@example.com']);
         $this->membership($otherIdentity, $account);
-        $this->expectException(PrincipalNotFoundException::class);
-        $query->process(new GetCurrentPrincipalInput($otherIdentity, $account));
+        $otherIdentityInput = new GetCurrentPrincipalInput($otherIdentity, $account);
+
+        try {
+            $query->process($otherIdentityInput);
+            self::fail('An unenrolled member must not reuse another identity’s principal.');
+        } catch (PrincipalNotFoundException) {
+            self::assertSame(1, $query->process($input)->accountPrincipalCount);
+        }
+        $this->app()->make(ActivateAdvertisementInterface::class)->process(new ActivateAdvertisementInput($otherIdentity, $account), new ActivateAdvertisementOutput());
+        DB::table('advertisement_principals')->where('identity_id', (string) $otherIdentity)->update(['status' => 'suspended']);
+        self::assertSame(2, $query->process($input)->accountPrincipalCount);
+        self::assertSame(1, $query->process($otherInput)->accountPrincipalCount);
     }
 
     /** @return array{IdentityIdentifier, AccountIdentifier} */

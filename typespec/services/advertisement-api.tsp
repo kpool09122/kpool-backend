@@ -39,6 +39,9 @@ model PrincipalSnapshot {
   principalIdentifier: Uuid;
   identityIdentifier: Uuid;
   status: "active" | "suspended" | "forced_stop";
+  @doc("Number of Advertisement principals belonging to the current account, including the current principal and suspended or forcibly stopped principals.")
+  @minValue(1)
+  accountPrincipalCount: int32;
   @doc("Granted policies deduplicated and ordered by policy identifier. This snapshot does not grant data access or override Deny or suspension.")
   policies: PrincipalPolicySummary[];
 }
