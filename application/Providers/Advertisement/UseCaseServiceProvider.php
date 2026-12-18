@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Application\Providers\Advertisement;
 
 use Illuminate\Support\ServiceProvider;
-use Source\Advertisement\Application\UseCase\Command\ActivateAdvertisement\ActivateAdvertisement;
-use Source\Advertisement\Application\UseCase\Command\ActivateAdvertisement\ActivateAdvertisementInterface;
+use Source\Advertisement\Principal\Application\UseCase\Command\ActivateAdvertisement\ActivateAdvertisement;
+use Source\Advertisement\Principal\Application\UseCase\Command\ActivateAdvertisement\ActivateAdvertisementInterface;
 use Source\Advertisement\Principal\Application\UseCase\Command\UpdatePrincipalGroupMembers\UpdatePrincipalGroupMembers;
 use Source\Advertisement\Principal\Application\UseCase\Command\UpdatePrincipalGroupMembers\UpdatePrincipalGroupMembersInterface;
 use Source\Advertisement\Principal\Application\UseCase\Query\GetCurrentPrincipal\GetCurrentPrincipalInterface;
