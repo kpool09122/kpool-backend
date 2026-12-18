@@ -3,7 +3,10 @@
 declare(strict_types=1);
 
 use Application\Http\Action\Advertisement\Command\ActivateAdvertisement\ActivateAdvertisementAction;
+use Application\Http\Action\Advertisement\Principal\Command\UpdatePrincipalGroupMembers\UpdatePrincipalGroupMembersAction;
 use Application\Http\Action\Advertisement\Principal\Query\GetCurrentPrincipal\GetCurrentPrincipalAction;
+use Application\Http\Action\Advertisement\Principal\Query\ListMembers\ListMembersAction;
+use Application\Http\Action\Advertisement\Principal\Query\ListPrincipalGroups\ListPrincipalGroupsAction;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth.api', 'account.active', 'principal.active', 'resolve.actor', 'resolve.account', 'rate-limit:screen,command'])->group(function () {
@@ -11,4 +14,13 @@ Route::middleware(['auth.api', 'account.active', 'principal.active', 'resolve.ac
 });
 Route::middleware(['auth.api', 'resolve.actor', 'resolve.account', 'rate-limit:screen,query'])->group(function () {
     Route::get('/principal/me', GetCurrentPrincipalAction::class);
+});
+
+
+Route::middleware(['auth.api', 'account.active', 'principal.active', 'resolve.actor', 'resolve.account', 'resolve.advertisement', 'rate-limit:screen,query'])->group(function () {
+    Route::get('/principal-groups', ListPrincipalGroupsAction::class);
+    Route::get('/members', ListMembersAction::class);
+});
+Route::middleware(['auth.api', 'account.active', 'principal.active', 'resolve.actor', 'resolve.account', 'resolve.advertisement', 'rate-limit:screen,command'])->group(function () {
+    Route::patch('/principal-groups/members', UpdatePrincipalGroupMembersAction::class);
 });

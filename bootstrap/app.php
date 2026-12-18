@@ -15,6 +15,7 @@ use Application\Http\Middleware\ResolveActorContext;
 use Application\Http\Middleware\ResolveAnalyzeContext;
 use Application\Http\Middleware\ResolveWikiContext;
 use Application\Http\Middleware\ResolveMonetizationContext;
+use Application\Http\Middleware\ResolveAdvertisementContext;
 use Application\Http\Middleware\ResolveSiteManagementContext;
 use Application\Http\Middleware\StartApplicationSession;
 use Application\Providers\Account\DomainServiceProvider as AccountDomainServiceProvider;
@@ -136,6 +137,7 @@ $app = Application::configure(basePath: dirname(__DIR__))
             'resolve.analyze' => ResolveAnalyzeContext::class,
             'resolve.wiki' => ResolveWikiContext::class,
             'resolve.monetization' => ResolveMonetizationContext::class,
+            'resolve.advertisement' => ResolveAdvertisementContext::class,
             'resolve.site-management' => ResolveSiteManagementContext::class,
             'rate-limit' => EnforceApiRateLimit::class,
         ]);
