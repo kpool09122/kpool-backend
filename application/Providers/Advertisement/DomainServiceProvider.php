@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Application\Providers\Advertisement;
 
 use Illuminate\Support\ServiceProvider;
+use Source\Advertisement\Advertisement\Domain\Factory\AdvertisementFactoryInterface;
+use Source\Advertisement\Advertisement\Infrastructure\Factory\AdvertisementFactory;
 use Source\Advertisement\Principal\Application\Service\AccountMembershipServiceInterface;
 use Source\Advertisement\Principal\Domain\Factory\PolicyFactoryInterface;
 use Source\Advertisement\Principal\Domain\Factory\PrincipalFactoryInterface;
@@ -30,6 +32,7 @@ class DomainServiceProvider extends ServiceProvider
 {
     public function boot(): void
     {
+        $this->app->singleton(AdvertisementFactoryInterface::class, AdvertisementFactory::class);
         $this->app->singleton(AccountMembershipServiceInterface::class, AccountMembershipService::class);
         $this->app->singleton(PrincipalFactoryInterface::class, PrincipalFactory::class);
         $this->app->singleton(PrincipalGroupFactoryInterface::class, PrincipalGroupFactory::class);

@@ -1,0 +1,81 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Source\Advertisement\Advertisement\Domain\Entity;
+
+use DomainException;
+use Source\Advertisement\Advertisement\Domain\ValueObject\AdvertisementIdentifier;
+use Source\Advertisement\Advertisement\Domain\ValueObject\AdvertisementStatus;
+use Source\Advertisement\Advertisement\Domain\ValueObject\AdvertisementTerms;
+use Source\Advertisement\Advertisement\Domain\ValueObject\Creative;
+use Source\Advertisement\AdvertisementRequest\Domain\Entity\AdvertisementRequest;
+use Source\Advertisement\AdvertisementRequest\Domain\ValueObject\AdvertisementRequestStatus;
+use Source\Shared\Domain\ValueObject\AccountIdentifier;
+use Source\Shared\Domain\ValueObject\WikiIdentifier;
+
+class Advertisement
+{
+    public function __construct(
+        private readonly AdvertisementIdentifier $advertisementIdentifier,
+        private readonly AccountIdentifier $accountIdentifier,
+        private readonly WikiIdentifier $wikiIdentifier,
+        private Creative $creative,
+        private AdvertisementTerms $terms,
+        private AdvertisementStatus $status,
+    ) {
+    }
+
+    public function advertisementIdentifier(): AdvertisementIdentifier
+    {
+        return $this->advertisementIdentifier;
+    }
+
+    public function accountIdentifier(): AccountIdentifier
+    {
+        return $this->accountIdentifier;
+    }
+
+    public function wikiIdentifier(): WikiIdentifier
+    {
+        return $this->wikiIdentifier;
+    }
+
+    public function creative(): Creative
+    {
+        return $this->creative;
+    }
+
+    public function terms(): AdvertisementTerms
+    {
+        return $this->terms;
+    }
+
+    public function status(): AdvertisementStatus
+    {
+        return $this->status;
+    }
+
+    public function stop(): void
+    {
+        $this->status = AdvertisementStatus::STOPPED;
+    }
+
+    public function resume(): void
+    {
+        $this->status = AdvertisementStatus::ACTIVE;
+    }
+
+    /** @throws DomainException */
+    public function applyApprovedRequest(AdvertisementRequest $request): void
+    {
+        if ($request->status() !== AdvertisementRequestStatus::APPROVED
+            || (string) $request->advertisementIdentifier() !== (string) $this->advertisementIdentifier
+            || (string) $request->accountIdentifier() !== (string) $this->accountIdentifier
+            || (string) $request->wikiIdentifier() !== (string) $this->wikiIdentifier) {
+            throw new DomainException('Only an approved change request for this advertisement, account and Wiki can be applied.');
+        }
+        $this->creative = $request->creative();
+        $this->terms = $request->terms();
+    }
+}

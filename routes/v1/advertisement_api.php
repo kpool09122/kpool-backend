@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use Application\Http\Action\Advertisement\Command\ActivateAdvertisement\ActivateAdvertisementAction;
+use Application\Http\Action\Advertisement\Principal\Command\ActivateAdvertisement\ActivateAdvertisementAction;
 use Application\Http\Action\Advertisement\Principal\Command\UpdatePrincipalGroupMembers\UpdatePrincipalGroupMembersAction;
 use Application\Http\Action\Advertisement\Principal\Query\GetCurrentPrincipal\GetCurrentPrincipalAction;
 use Application\Http\Action\Advertisement\Principal\Query\ListMembers\ListMembersAction;
