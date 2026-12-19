@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 return [
+    'advertisement_image_not_found' => '広告画像が見つかりません。',
+    'invalid_advertisement_image_identifier' => '画像識別子が不正です。',
     'payment_method_not_found' => '支払い手段が見つかりません。',
     'payment_method_already_exists' => 'この支払い手段は既に登録されています。',
     'invalid_payment_method' => 'この決済では指定された支払い手段を利用できません。',

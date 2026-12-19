@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 return [
+    'advertisement_image_not_found' => '未找到广告图片。',
+    'invalid_advertisement_image_identifier' => '图片标识符无效。',
     'payment_method_not_found' => '未找到付款方式。',
     'payment_method_already_exists' => '此支付方式已注册。',
     'invalid_payment_method' => '此付款无法使用指定的支付方式。',

@@ -6,6 +6,8 @@ namespace Source\Advertisement\Principal\Domain\ValueObject;
 
 enum Action: string
 {
+    case IMAGE_READ = 'image_read';
+    case IMAGE_UPLOAD = 'image_upload';
     case PRINCIPAL_GROUP_READ = 'principal_group_read';
     case PRINCIPAL_GROUP_MANAGE = 'principal_group_manage';
 }

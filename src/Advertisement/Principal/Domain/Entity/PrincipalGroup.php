@@ -20,6 +20,7 @@ class PrincipalGroup
 
     /** 利用開始時に Owner ロールを割り当て、Account オーナーを所属させる。 */
     public const string OWNER_GROUP_NAME = 'Owners';
+    public const string ADMINISTRATOR_GROUP_NAME = 'Administrator';
 
     /** 利用開始時に General ロールを割り当て、オーナーを含む全利用者を所属させる既定グループ。 */
     public const string GENERAL_GROUP_NAME = 'Default';

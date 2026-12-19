@@ -5,6 +5,12 @@ declare(strict_types=1);
 namespace Application\Providers\Advertisement;
 
 use Illuminate\Support\ServiceProvider;
+use Source\Advertisement\Image\Application\UseCase\Command\UploadImage\UploadImage;
+use Source\Advertisement\Image\Application\UseCase\Command\UploadImage\UploadImageInterface;
+use Source\Advertisement\Image\Application\UseCase\Query\GetImagePreview\GetImagePreviewInterface;
+use Source\Advertisement\Image\Application\UseCase\Query\ListImages\ListImagesInterface;
+use Source\Advertisement\Image\Infrastructure\Query\GetImagePreview;
+use Source\Advertisement\Image\Infrastructure\Query\ListImages;
 use Source\Advertisement\Principal\Application\UseCase\Command\ActivateAdvertisement\ActivateAdvertisement;
 use Source\Advertisement\Principal\Application\UseCase\Command\ActivateAdvertisement\ActivateAdvertisementInterface;
 use Source\Advertisement\Principal\Application\UseCase\Command\UpdatePrincipalGroupMembers\UpdatePrincipalGroupMembers;
@@ -20,6 +26,9 @@ class UseCaseServiceProvider extends ServiceProvider
 {
     public function boot(): void
     {
+        $this->app->singleton(UploadImageInterface::class, UploadImage::class);
+        $this->app->singleton(ListImagesInterface::class, ListImages::class);
+        $this->app->singleton(GetImagePreviewInterface::class, GetImagePreview::class);
         $this->app->singleton(ActivateAdvertisementInterface::class, ActivateAdvertisement::class);
         $this->app->singleton(UpdatePrincipalGroupMembersInterface::class, UpdatePrincipalGroupMembers::class);
         $this->app->singleton(ListMembersInterface::class, ListMembers::class);
