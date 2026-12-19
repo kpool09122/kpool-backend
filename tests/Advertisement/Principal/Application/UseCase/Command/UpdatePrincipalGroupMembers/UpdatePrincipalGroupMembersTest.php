@@ -7,10 +7,16 @@ namespace Tests\Advertisement\Principal\Application\UseCase\Command\UpdatePrinci
 use Database\Seeders\AdvertisementAuthorizationSeeder;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use RuntimeException;
+use Source\Advertisement\Image\Application\UseCase\Command\UploadImage\UploadImageInput;
+use Source\Advertisement\Image\Application\UseCase\Command\UploadImage\UploadImageInterface;
+use Source\Advertisement\Image\Application\UseCase\Command\UploadImage\UploadImageOutput;
+use Source\Advertisement\Image\Application\UseCase\Query\ListImages\ListImagesInput;
+use Source\Advertisement\Image\Application\UseCase\Query\ListImages\ListImagesInterface;
 use Source\Advertisement\Principal\Application\Exception\CannotRemoveLastAdvertisementAdministratorException;
 use Source\Advertisement\Principal\Application\Exception\PrincipalGroupNotFoundException;
 use Source\Advertisement\Principal\Application\Exception\PrincipalNotFoundException;
@@ -19,6 +25,10 @@ use Source\Advertisement\Principal\Application\UseCase\Command\UpdatePrincipalGr
 use Source\Advertisement\Principal\Application\UseCase\Command\UpdatePrincipalGroupMembers\UpdatePrincipalGroupMembersInput;
 use Source\Advertisement\Principal\Application\UseCase\Command\UpdatePrincipalGroupMembers\UpdatePrincipalGroupMembersInterface;
 use Source\Advertisement\Principal\Application\UseCase\Command\UpdatePrincipalGroupMembers\UpdatePrincipalGroupMembersOutput;
+use Source\Advertisement\Principal\Application\UseCase\Query\GetCurrentPrincipal\GetCurrentPrincipalInput;
+use Source\Advertisement\Principal\Application\UseCase\Query\GetCurrentPrincipal\GetCurrentPrincipalInterface;
+use Source\Advertisement\Principal\Domain\Entity\PrincipalGroup;
+use Source\Advertisement\Principal\Domain\Entity\Role;
 use Source\Advertisement\Principal\Domain\Exception\PrincipalStatusChangeForbiddenException;
 use Source\Advertisement\Principal\Domain\ValueObject\PrincipalGroupIdentifier;
 use Source\Advertisement\Principal\Domain\ValueObject\PrincipalIdentifier;
@@ -26,6 +36,7 @@ use Source\Advertisement\Principal\Domain\ValueObject\PrincipalStatus;
 use Source\Advertisement\Shared\Domain\Exception\UnauthorizedException;
 use Source\Shared\Domain\ValueObject\AccountIdentifier;
 use Source\Shared\Domain\ValueObject\IdentityIdentifier;
+use Tests\Helper\AdvertisementImageTestData;
 use Tests\Helper\CreateAccount;
 use Tests\Helper\CreateIdentity;
 use Tests\Helper\StrTestHelper;
@@ -35,6 +46,45 @@ use Throwable;
 #[Group('useDb')]
 class UpdatePrincipalGroupMembersTest extends TestCase
 {
+    public function testOwnersCanAssignAdministratorAndSnapshotReflectsImageGrantsWithoutGrantingGroupManagement(): void
+    {
+        Storage::fake('advertisement-images');
+        $owner = AdvertisementImageTestData::create(Role::OWNER);
+        $member = AdvertisementImageTestData::create(Role::GENERAL, $owner->account);
+        $groupId = DB::table('advertisement_principal_groups')->where('account_id', (string) $owner->account)->where('name', PrincipalGroup::ADMINISTRATOR_GROUP_NAME)->value('id');
+        self::assertIsString($groupId);
+        $administrator = new PrincipalGroupIdentifier($groupId);
+        $manage = $this->app()->make(UpdatePrincipalGroupMembersInterface::class);
+        DB::transaction(fn () => $manage->process(new UpdatePrincipalGroupMembersInput($owner->account, $owner->principal, [new PrincipalGroupMembers($administrator, [$owner->principal, $member->principal])], []), new UpdatePrincipalGroupMembersOutput()));
+        $identityId = DB::table('advertisement_principals')->where('id', (string) $member->principal)->value('identity_id');
+        self::assertIsString($identityId);
+        $identity = new IdentityIdentifier($identityId);
+        $snapshot = $this->app()->make(GetCurrentPrincipalInterface::class)->process(new GetCurrentPrincipalInput($identity, $member->account))->toArray();
+        $actions = [];
+        foreach ($snapshot['policies'] as $policy) {
+            foreach ($policy['statements'] as $statement) {
+                array_push($actions, ...$statement['actions']);
+            }
+        }
+        self::assertContains('image_read', $actions);
+        self::assertContains('image_upload', $actions);
+        self::assertNotContains('principal_group_manage', $actions);
+        $this->app()->make(UploadImageInterface::class)->process(new UploadImageInput($owner->account, $owner->principal, AdvertisementImageTestData::encodedImage()), new UploadImageOutput());
+        $query = $this->app()->make(ListImagesInterface::class);
+        $input = new ListImagesInput($member->account, $member->principal);
+        self::assertCount(1, $query->process($input)->toArray()['images']);
+
+        try {
+            $manage->process(new UpdatePrincipalGroupMembersInput($member->account, $member->principal, [new PrincipalGroupMembers($administrator, [])], []), new UpdatePrincipalGroupMembersOutput());
+            self::fail('Administrator does not grant group management.');
+        } catch (UnauthorizedException) {
+            $this->addToAssertionCount(1);
+        }
+        $manage->process(new UpdatePrincipalGroupMembersInput($owner->account, $owner->principal, [new PrincipalGroupMembers($administrator, [$owner->principal])], []), new UpdatePrincipalGroupMembersOutput());
+        $this->expectException(UnauthorizedException::class);
+        $query->process($input);
+    }
+
     public function testTransfersManagementAndSuspendsPreviousManagerInOneUpdate(): void
     {
         [$account, $old, $next, $group] = $this->fixture();

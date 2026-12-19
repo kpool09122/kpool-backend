@@ -58,6 +58,7 @@ class EnvironmentTests(unittest.TestCase):
         env = json.loads(value)
         self.assertEqual(env['IMAGE_STORAGE_DISK'], 's3')
         self.assertEqual(env['VERIFICATION_DOCUMENTS_DRIVER'], 's3')
+        self.assertEqual(env['ADVERTISEMENT_IMAGES_DRIVER'], 's3')
         self.assertEqual(env['AWS_PUBLIC_IMAGES_BUCKET'], '${ImagesBucketName}')
         self.assertEqual(env['AWS_PRIVATE_FILES_BUCKET'], '${FilesBucketName}')
         self.assertEqual(env['IMAGE_BASE_URL'], '${ImageBaseUrl}')

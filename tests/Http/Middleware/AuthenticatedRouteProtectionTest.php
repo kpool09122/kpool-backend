@@ -75,13 +75,13 @@ class AuthenticatedRouteProtectionTest extends TestCase
     public function testAdvertisementRoutesRequireAuthenticationAndActivationIsNotASnapshotGate(): void
     {
         $routes = array_values(array_filter(RouteFacade::getRoutes()->getRoutes(), static fn (Route $route): bool => str_starts_with($route->uri(), 'api/v1/advertisement/')));
-        self::assertCount(5, $routes);
+        self::assertCount(8, $routes);
         foreach ($routes as $route) {
             foreach (['auth.api', 'resolve.actor', 'resolve.account'] as $middleware) {
                 self::assertContains($middleware, $route->gatherMiddleware());
             }
         }
-        foreach ([['GET', '/api/v1/advertisement/principal-groups'], ['GET', '/api/v1/advertisement/members'], ['PATCH', '/api/v1/advertisement/principal-groups/members']] as [$method, $path]) {
+        foreach ([['GET', '/api/v1/advertisement/principal-groups'], ['GET', '/api/v1/advertisement/members'], ['PATCH', '/api/v1/advertisement/principal-groups/members'], ['POST', '/api/v1/advertisement/images'], ['GET', '/api/v1/advertisement/images'], ['GET', '/api/v1/advertisement/images/00000000-0000-7000-8000-000000000001/preview']] as [$method, $path]) {
             $route = $this->routeFor($method, $path);
             self::assertSame(['api', 'session', 'auth.api', 'account.active', 'principal.active', 'resolve.actor', 'resolve.account', 'resolve.advertisement', $method === 'GET' ? 'rate-limit:screen,query' : 'rate-limit:screen,command'], $route->gatherMiddleware());
             self::assertContains(ResolveAdvertisementContext::class, $this->app()->make('router')->gatherRouteMiddleware($route));

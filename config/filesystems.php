@@ -36,6 +36,24 @@ return [
             'throw' => true,
         ],
 
+        'advertisement-images' => env('ADVERTISEMENT_IMAGES_DRIVER', 'local') === 's3' ? [
+            'driver' => 's3',
+            'key' => env('AWS_ACCESS_KEY_ID'),
+            'secret' => env('AWS_SECRET_ACCESS_KEY'),
+            'token' => env('AWS_SESSION_TOKEN'),
+            'region' => env('AWS_DEFAULT_REGION', 'ap-northeast-1'),
+            'bucket' => env('AWS_PRIVATE_FILES_BUCKET'),
+            'root' => 'advertisement-images',
+            'visibility' => 'private',
+            'options' => ['ACL' => 'bucket-owner-full-control'],
+            'throw' => true,
+        ] : [
+            'driver' => 'local',
+            'root' => storage_path('app/advertisement-images'),
+            'visibility' => 'private',
+            'throw' => true,
+        ],
+
         'verification-documents' => $documentDriver === 's3' ? [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),

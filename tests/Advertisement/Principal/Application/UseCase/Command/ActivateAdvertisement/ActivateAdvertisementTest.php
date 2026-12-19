@@ -32,8 +32,8 @@ class ActivateAdvertisementTest extends TestCase
         $this->app()->make(AdvertisementAuthorizationSeeder::class)->run();
         $output = new ActivateAdvertisementOutput();
         $this->app()->make(ActivateAdvertisementInterface::class)->process(new ActivateAdvertisementInput($identity, $account), $output);
-        self::assertSame(['Default', 'Owners'], DB::table('advertisement_principal_groups')->orderBy('name')->pluck('name')->all());
-        self::assertSame(2, DB::table('advertisement_principal_group_memberships')->count());
+        self::assertSame(['Administrator', 'Default', 'Owners'], DB::table('advertisement_principal_groups')->orderBy('name')->pluck('name')->all());
+        self::assertSame(3, DB::table('advertisement_principal_group_memberships')->count());
     }
 
     public function testCreatesOnlyGeneralMembership(): void
@@ -45,9 +45,9 @@ class ActivateAdvertisementTest extends TestCase
         $response = $output->toArray();
         self::assertArrayHasKey('identityIdentifier', $response);
         self::assertSame((string) $identity, $response['identityIdentifier'] ?? null);
-        self::assertSame('Default', DB::table('advertisement_principal_groups')->value('name'));
+        self::assertSame(['Administrator', 'Default'], DB::table('advertisement_principal_groups')->orderBy('name')->pluck('name')->all());
         self::assertSame(1, DB::table('advertisement_principal_group_memberships')->count());
-        self::assertSame('General', DB::table('advertisement_roles')->whereIn('id', DB::table('advertisement_principal_group_role_attachments')->select('role_id'))->value('name'));
+        self::assertSame(['Administrator', 'General'], DB::table('advertisement_roles')->whereIn('id', DB::table('advertisement_principal_group_role_attachments')->select('role_id'))->orderBy('name')->pluck('name')->all());
     }
 
     public function testDuplicateDoesNotRestoreStatusOrMembership(): void
@@ -130,9 +130,9 @@ class ActivateAdvertisementTest extends TestCase
         DB::table('account_principal_group_memberships')->insert(['id' => StrTestHelper::generateUuid(), 'principal_id' => $principalId, 'principal_group_id' => $groupId]);
         $useCase->process(new ActivateAdvertisementInput($secondOwner, $account), new ActivateAdvertisementOutput());
         self::assertSame($groups, DB::table('advertisement_principal_groups')->orderBy('id')->pluck('id')->all());
-        self::assertSame(4, DB::table('advertisement_principal_group_memberships')->count());
-        self::assertSame(2, DB::table('advertisement_principal_group_role_attachments')->count());
-        self::assertSame(['General', 'Owner'], DB::table('advertisement_roles')->whereIn('id', DB::table('advertisement_principal_group_role_attachments')->select('role_id'))->orderBy('name')->pluck('name')->all());
+        self::assertSame(6, DB::table('advertisement_principal_group_memberships')->count());
+        self::assertSame(3, DB::table('advertisement_principal_group_role_attachments')->count());
+        self::assertSame(['Administrator', 'General', 'Owner'], DB::table('advertisement_roles')->whereIn('id', DB::table('advertisement_principal_group_role_attachments')->select('role_id'))->orderBy('name')->pluck('name')->all());
         DB::table('account_principal_group_role_attachments')->delete();
         $member = new IdentityIdentifier(StrTestHelper::generateUuid());
         CreateIdentity::create($member, ['email' => 'member@example.com']);
@@ -145,7 +145,7 @@ class ActivateAdvertisementTest extends TestCase
         self::assertArrayHasKey('principalIdentifier', $response);
         $memberGroups = DB::table('advertisement_principal_groups')->whereIn('id', DB::table('advertisement_principal_group_memberships')->where('principal_id', $response['principalIdentifier'] ?? null)->select('principal_group_id'))->pluck('name')->all();
         self::assertSame(['Default'], $memberGroups);
-        self::assertSame(5, DB::table('advertisement_principal_group_memberships')->count());
+        self::assertSame(7, DB::table('advertisement_principal_group_memberships')->count());
     }
 
     public function testAllExistingStatusesConflictWithoutChangingPermissions(): void

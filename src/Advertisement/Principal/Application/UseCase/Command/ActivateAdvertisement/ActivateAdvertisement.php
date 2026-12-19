@@ -46,14 +46,20 @@ readonly class ActivateAdvertisement implements ActivateAdvertisementInterface
         $this->principalRepository->save($principal);
         $group->addMember($principal->principalIdentifier());
         $this->principalGroupRepository->save($group);
+        $administratorRole = $this->roleRepository->findSystemByName(Role::ADMINISTRATOR) ?? throw new SystemRoleNotFoundException(Role::ADMINISTRATOR);
+        $administratorGroup = $this->principalGroupRepository->findByAccountIdAndName($accountIdentifier, PrincipalGroup::ADMINISTRATOR_GROUP_NAME)
+            ?? $this->principalGroupFactory->create(PrincipalGroup::ADMINISTRATOR_GROUP_NAME, [], $accountIdentifier);
+        $administratorGroup->addRole($administratorRole);
         if ($this->accountMembershipService->isAccountOwner($input->identityIdentifier(), $accountIdentifier)) {
             $ownerRole = $this->roleRepository->findSystemByName(Role::OWNER) ?? throw new SystemRoleNotFoundException(Role::OWNER);
             $ownerGroup = $this->principalGroupRepository->findByAccountIdAndName($accountIdentifier, PrincipalGroup::OWNER_GROUP_NAME)
                 ?? $this->principalGroupFactory->create(PrincipalGroup::OWNER_GROUP_NAME, [], $accountIdentifier);
             $ownerGroup->addRole($ownerRole);
             $ownerGroup->addMember($principal->principalIdentifier());
+            $administratorGroup->addMember($principal->principalIdentifier());
             $this->principalGroupRepository->save($ownerGroup);
         }
+        $this->principalGroupRepository->save($administratorGroup);
         $output->setPrincipal($principal);
     }
 }
