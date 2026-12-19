@@ -24,8 +24,8 @@ model PrincipalConditionClause {
 
 model PrincipalPolicyStatement {
   effect: "allow" | "deny";
-  actions: ("principal_group_read" | "principal_group_manage")[];
-  resourceTypes: ("principal_group")[];
+  actions: ("principal_group_read" | "principal_group_manage" | "image_read" | "image_upload")[];
+  resourceTypes: ("principal_group" | "image")[];
   condition: { clauses: PrincipalConditionClause[] } | null;
 }
 
@@ -55,7 +55,7 @@ interface ActivationOperations {
   @route("/activation")
   @useAuth(SessionCookieAuth)
   @post
-  @doc("Explicitly enable Advertisement for the original authenticated identity and current effective Account. No identity or account input is accepted. Requires an active corporation Account and active direct membership. All members join Default with General; Account Owners also join Owners with Owner. Duplicate enrollment returns 409 without restoring status or permissions. Does not register an advertiser, review documents, register cards or authorize ad publication.")
+  @doc("Explicitly enable Advertisement for the original authenticated identity and current effective Account. No identity or account input is accepted. Requires an active corporation Account and active direct membership. All members join Default with General; Account Owners also join Owners with Owner and Administrator with Administrator (image read/upload). All activations prepare the Administrator group but do not add general members to it. Duplicate enrollment returns 409 without restoring status or permissions. Does not register an advertiser, review documents, register cards or authorize ad publication.")
   activateAdvertisement(): ActivateAdvertisementResponse | UnauthorizedProblemResponse | ForbiddenProblemResponse | ConflictProblemResponse | CsrfTokenMismatchProblemResponse | TooManyRequestsProblemResponse | InternalServerErrorProblemResponse | ServiceUnavailableProblemResponse;
 }
 
@@ -131,7 +131,7 @@ interface PrincipalManagementOperations {
   @route("/principal-groups")
   @useAuth(SessionCookieAuth)
   @get
-  @doc("List the current effective Account's groups in created-at/identifier order, including Owners and Default groups. Members and roles are ordered by identifier and scoped to the Account (system roles are included). Requires active corporation Account, direct Account membership and active Advertisement Principal and principal_group_manage permission. No arbitrary Account or Principal selection is accepted. Does not create authorization data. Empty collections are arrays.")
+  @doc("List the current effective Account's groups in created-at/identifier order, including Owners, Default and Administrator groups. Members and roles are ordered by identifier and scoped to the Account (system roles are included). Requires active corporation Account, direct Account membership and active Advertisement Principal and principal_group_manage permission. No arbitrary Account or Principal selection is accepted. Does not create authorization data. Empty collections are arrays.")
   listPrincipalGroups(): ListPrincipalGroupsResponse | UnauthorizedProblemResponse | ForbiddenProblemResponse | NotFoundProblemResponse | TooManyRequestsProblemResponse | InternalServerErrorProblemResponse | ServiceUnavailableProblemResponse;
 
   @route("/members")
@@ -139,4 +139,59 @@ interface PrincipalManagementOperations {
   @get
   @doc("List enrolled Advertisement Principals in the current effective Account ordered by identifier, including suspended and forced-stop candidates. Unenrolled identities are excluded. Requires principal_group_manage permission and active direct membership in a corporation Account and an active executing Principal. Selection follows effective Account switching and cannot reuse the original Account's permissions. No data is created by this read.")
   listMembers(): ListMembersResponse | UnauthorizedProblemResponse | ForbiddenProblemResponse | NotFoundProblemResponse | TooManyRequestsProblemResponse | InternalServerErrorProblemResponse | ServiceUnavailableProblemResponse;
+}
+
+
+model UploadedImage {
+  imageIdentifier: Uuid;
+  @doc("Relative API URL for authenticated image retrieval.")
+  imageUrl: string;
+  uploadedAt: utcDateTime;
+}
+model UploadImageRequest {
+  @doc("Raw base64 (not a data URL) of JPEG, PNG or WebP, at most 10 MiB decoded and 13,981,016 encoded characters. Maximum 20,000,000 pixels, each dimension at most 16,383. Converted to WebP without resizing or cropping. Requires rights to use the material for advertising.")
+  @maxLength(13981016)
+  base64EncodedImage: string;
+}
+model UploadImageResponse {
+  @statusCode statusCode: 201;
+  @body body: UploadedImage;
+}
+model ListImagesResponse {
+  @statusCode statusCode: 200;
+  @body body: {
+    images: UploadedImage[];
+    @doc("Pass this opaque value as cursor to fetch older images. Null when there are no more images.")
+    nextCursor: string | null;
+  };
+}
+model GetImageResponse {
+  @statusCode statusCode: 200;
+  @header contentType: "image/webp";
+  @header cacheControl: "private, no-store";
+  @body body: bytes;
+}
+interface ImageOperations {
+  @route("/images")
+  @useAuth(SessionCookieAuth)
+  @post
+  @doc("Upload one new owned image. Requires active direct corporation membership, active Advertisement Principal and image_upload. Account and uploader are resolved by the server. Administrator alone initially receives image grants; Owners/Default alone cannot upload. Registration does not request ad publication or review. Storage/DB failures clean up the upload and roll back persistence.")
+  uploadImage(@body body: UploadImageRequest): UploadImageResponse | UnauthorizedProblemResponse | ForbiddenProblemResponse | UnprocessableEntityProblemResponse | CsrfTokenMismatchProblemResponse | TooManyRequestsProblemResponse | InternalServerErrorProblemResponse | ServiceUnavailableProblemResponse;
+
+  @route("/images")
+  @useAuth(SessionCookieAuth)
+  @get
+  @doc("List the current corporation's images by uploadedAt and then imageIdentifier, both descending. Includes uploads by other members of the same corporation. Each request requires image_read permission and active account membership.")
+  listImages(
+    @doc("Omit for the first page. For subsequent pages, use the nextCursor from the preceding response.")
+    @query @maxLength(2048) cursor?: string | null,
+    @doc("Maximum number of images to return. Defaults to 20.")
+    @query @minValue(1) @maxValue(100) perPage?: int32 | null,
+  ): ListImagesResponse | UnauthorizedProblemResponse | ForbiddenProblemResponse | UnprocessableEntityProblemResponse | TooManyRequestsProblemResponse | InternalServerErrorProblemResponse | ServiceUnavailableProblemResponse;
+
+  @route("/images/{imageIdentifier}")
+  @useAuth(SessionCookieAuth)
+  @get
+  @doc("Return private WebP bytes only after fresh image_read authorization in the effective Account. Foreign or missing image identifiers return 404. No public URL, signed URL or cached shared response is issued.")
+  getImage(@path imageIdentifier: Uuid): GetImageResponse | UnauthorizedProblemResponse | ForbiddenProblemResponse | NotFoundProblemResponse | UnprocessableEntityProblemResponse | TooManyRequestsProblemResponse | InternalServerErrorProblemResponse | ServiceUnavailableProblemResponse;
 }

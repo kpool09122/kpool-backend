@@ -15,6 +15,7 @@ class S3FilesystemConfigurationTest extends TestCase
         $environment = [
             'IMAGE_STORAGE_DISK' => 's3',
             'VERIFICATION_DOCUMENTS_DRIVER' => 's3',
+            'ADVERTISEMENT_IMAGES_DRIVER' => 's3',
             'AWS_PUBLIC_IMAGES_BUCKET' => 'public-images',
             'AWS_PRIVATE_FILES_BUCKET' => 'private-files',
             'IMAGE_BASE_URL' => 'https://images.example.test/',
@@ -44,6 +45,10 @@ class S3FilesystemConfigurationTest extends TestCase
             /** @var array{image_disk: string, disks: array<string, array<string, mixed>>} $config */
             $config = require __DIR__ . '/../../../../config/filesystems.php';
             self::assertSame('s3', $config['image_disk']);
+            self::assertSame('private-files', $config['disks']['advertisement-images']['bucket']);
+            self::assertSame('advertisement-images', $config['disks']['advertisement-images']['root']);
+            self::assertSame('private', $config['disks']['advertisement-images']['visibility']);
+            self::assertArrayNotHasKey('url', $config['disks']['advertisement-images']);
             self::assertSame('public-images', $config['disks']['s3']['bucket']);
             self::assertSame('private-files', $config['disks']['verification-documents']['bucket']);
             self::assertSame('verification-documents', $config['disks']['verification-documents']['root']);

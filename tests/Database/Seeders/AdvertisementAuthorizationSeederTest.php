@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Database\Seeders;
 
+use Database\Seeders\AdvertisementAuthorizationSeeder;
 use Database\Seeders\MasterDataSeeder;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Group;
@@ -21,6 +22,7 @@ use Source\Advertisement\Principal\Domain\ValueObject\Resource;
 use Source\Advertisement\Principal\Domain\ValueObject\ResourceType;
 use Source\Shared\Domain\ValueObject\AccountIdentifier;
 use Source\Shared\Domain\ValueObject\IdentityIdentifier;
+use Tests\Helper\AdvertisementImageTestData;
 use Tests\Helper\CreateAccount;
 use Tests\Helper\StrTestHelper;
 use Tests\TestCase;
@@ -28,6 +30,39 @@ use Tests\TestCase;
 #[Group('useDb')]
 class AdvertisementAuthorizationSeederTest extends TestCase
 {
+    public function testExistingAccountsReceiveOneAdministratorGroupWithoutChangingMemberships(): void
+    {
+        $data = AdvertisementImageTestData::create(Role::OWNER);
+        $groups = DB::table('advertisement_principal_groups')->where('name', 'Administrator')->get();
+        self::assertCount(1, $groups);
+        $administrator = $groups->first();
+        self::assertNotNull($administrator);
+        DB::table('advertisement_principal_group_memberships')->insert(['principal_group_id' => $administrator->id, 'principal_id' => (string) $data->principal, 'created_at' => '2020-01-01', 'updated_at' => '2020-01-01']);
+        $memberships = DB::table('advertisement_principal_group_memberships')->orderBy('principal_group_id')->get()->all();
+        $this->seed(AdvertisementAuthorizationSeeder::class);
+        $this->seed(AdvertisementAuthorizationSeeder::class);
+        self::assertSame(1, DB::table('advertisement_principal_groups')->where('name', 'Administrator')->count());
+        self::assertEquals($memberships, DB::table('advertisement_principal_group_memberships')->orderBy('principal_group_id')->get()->all());
+        self::assertSame(1, DB::table('advertisement_principal_group_memberships')->where('principal_group_id', $administrator->id)->count());
+        self::assertSame((string) $data->account, $administrator->account_id);
+    }
+
+    public function testOnlyAdministratorInitiallyHasImagePermissions(): void
+    {
+        $this->seed(AdvertisementAuthorizationSeeder::class);
+        $account = new AccountIdentifier(StrTestHelper::generateUuid());
+        foreach ([Role::OWNER, Role::GENERAL, Role::ADMINISTRATOR] as $name) {
+            $role = $this->app()->make(RoleRepositoryInterface::class)->findSystemByName($name);
+            self::assertNotNull($role);
+            $principal = new Principal(new PrincipalIdentifier(StrTestHelper::generateUuid()), new IdentityIdentifier(StrTestHelper::generateUuid()), $account, PrincipalStatus::ACTIVE);
+            $group = new PrincipalGroup(new PrincipalGroupIdentifier(StrTestHelper::generateUuid()), $name, [$role->roleIdentifier()], $account, false, null, [$principal->principalIdentifier()]);
+            foreach ([Action::IMAGE_READ, Action::IMAGE_UPLOAD] as $action) {
+                self::assertSame($name === Role::ADMINISTRATOR, $this->app()->make(PolicyEvaluatorInterface::class)->evaluate($principal, $action, new Resource(ResourceType::IMAGE, $account), [$group]));
+            }
+            self::assertSame($name === Role::OWNER, $this->app()->make(PolicyEvaluatorInterface::class)->evaluate($principal, Action::PRINCIPAL_GROUP_MANAGE, new Resource(ResourceType::PRINCIPAL_GROUP, $account), [$group]));
+        }
+    }
+
     public function testMasterInitializationIsIdempotentWithoutEnrollingUsers(): void
     {
         self::assertTrue($this->app()->bound(PolicyEvaluatorInterface::class));

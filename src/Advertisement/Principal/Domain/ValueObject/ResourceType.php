@@ -6,5 +6,6 @@ namespace Source\Advertisement\Principal\Domain\ValueObject;
 
 enum ResourceType: string
 {
+    case IMAGE = 'image';
     case PRINCIPAL_GROUP = 'principal_group';
 }

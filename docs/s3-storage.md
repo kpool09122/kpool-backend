@@ -6,6 +6,7 @@
 | --- | --- | --- |
 | `IMAGE_STORAGE_DISK` | `s3` | `public` |
 | `VERIFICATION_DOCUMENTS_DRIVER` | `s3` | `local` |
+| `ADVERTISEMENT_IMAGES_DRIVER` | `s3` | `local` |
 | `AWS_PUBLIC_IMAGES_BUCKET` | `PublicImagesBucketName` | 未設定 |
 | `AWS_PRIVATE_FILES_BUCKET` | `PrivateFilesBucketName` | 未設定 |
 | `IMAGE_BASE_URL` | `ImageBaseUrl` (HTTPS、末尾 `/` は任意) | 未設定 |
@@ -65,3 +66,10 @@ aws cloudfront wait invalidation-completed --distribution-id "$IMAGE_DISTRIBUTIO
 `IMAGE_DISTRIBUTION_ID` は `ImageDistributionId` Output。ワイルドカード全件失効は不要。失効完了後のGETも確認する。即時失効の自動化は対象外。バケットVersioningによりDeleteObjectは削除マーカーとなり旧versionが残るので、書類の完全消去／保持期限は運用ポリシーで別途管理する。
 
 権限仕様: [PutObjectの必要権限](https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-with-s3-policy-actions.html)、[HeadObjectの欠損時応答](https://docs.aws.amazon.com/AmazonS3/latest/API/API_HeadObject.html)。
+
+### 広告素材（非公開）
+
+- `advertisement-images` disk は非公開バケットの `advertisement-images/images/<UUID>.webp` に保存し、ローカルでは `storage/app/advertisement-images` を使用する。公開 storage へのリンクや CloudFront URL を作らない。
+- API タスクのみ同接頭辞への Get/Put/Delete/ACL を持つ。`runtime.yaml` と `integration.yaml` をアプリより先に更新する。worker の権限は変更しない。
+- 保存した WebP 画像は `GET /api/v1/advertisement/images/{imageIdentifier}` の認証・法人・画像閲覧権限検査後に返し、`private, no-store` とする。匿名 S3 GET と別法人 API からの取得不可を実環境でも確認する。
+- 配備後に `php artisan db:seed --class=AdvertisementAuthorizationSeeder --force` を実行し、利用開始済み法人の Administrator グループを作成する。既存所属は変更しないため、Owners がグループ管理画面で所属を設定する。

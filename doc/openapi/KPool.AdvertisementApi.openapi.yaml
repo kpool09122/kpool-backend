@@ -7,7 +7,7 @@ paths:
   /activation:
     post:
       operationId: ActivationOperations_activateAdvertisement
-      description: Explicitly enable Advertisement for the original authenticated identity and current effective Account. No identity or account input is accepted. Requires an active corporation Account and active direct membership. All members join Default with General; Account Owners also join Owners with Owner. Duplicate enrollment returns 409 without restoring status or permissions. Does not register an advertiser, review documents, register cards or authorize ad publication.
+      description: Explicitly enable Advertisement for the original authenticated identity and current effective Account. No identity or account input is accepted. Requires an active corporation Account and active direct membership. All members join Default with General; Account Owners also join Owners with Owner and Administrator with Administrator (image read/upload). All activations prepare the Administrator group but do not add general members to it. Duplicate enrollment returns 409 without restoring status or permissions. Does not register an advertiser, review documents, register cards or authorize ad publication.
       parameters: []
       responses:
         '201':
@@ -35,6 +35,236 @@ paths:
               schema:
                 $ref: '#/components/schemas/KPool.Common.ProblemDetails'
         '419':
+          description: Client error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '429':
+          description: Client error
+          headers:
+            Retry-After:
+              required: true
+              schema:
+                type: integer
+                format: int32
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '503':
+          description: Service unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+      security:
+        - SessionCookieAuth: []
+  /images:
+    post:
+      operationId: ImageOperations_uploadImage
+      description: Upload one new owned image. Requires active direct corporation membership, active Advertisement Principal and image_upload. Account and uploader are resolved by the server. Administrator alone initially receives image grants; Owners/Default alone cannot upload. Registration does not request ad publication or review. Storage/DB failures clean up the upload and roll back persistence.
+      parameters: []
+      responses:
+        '201':
+          description: The request has succeeded and a new resource has been created as a result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UploadedImage'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '403':
+          description: Access is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '419':
+          description: Client error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '422':
+          description: Client error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '429':
+          description: Client error
+          headers:
+            Retry-After:
+              required: true
+              schema:
+                type: integer
+                format: int32
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '503':
+          description: Service unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UploadImageRequest'
+      security:
+        - SessionCookieAuth: []
+    get:
+      operationId: ImageOperations_listImages
+      description: List the current corporation's images by uploadedAt and then imageIdentifier, both descending. Includes uploads by other members of the same corporation. Each request requires image_read permission and active account membership.
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          description: Omit for the first page. For subsequent pages, use the nextCursor from the preceding response.
+          schema:
+            type: string
+            nullable: true
+            maxLength: 2048
+          explode: false
+        - name: perPage
+          in: query
+          required: false
+          description: Maximum number of images to return. Defaults to 20.
+          schema:
+            type: integer
+            format: int32
+            nullable: true
+            minimum: 1
+            maximum: 100
+          explode: false
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  images:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/UploadedImage'
+                  nextCursor:
+                    type: string
+                    nullable: true
+                    description: Pass this opaque value as cursor to fetch older images. Null when there are no more images.
+                required:
+                  - images
+                  - nextCursor
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '403':
+          description: Access is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '422':
+          description: Client error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '429':
+          description: Client error
+          headers:
+            Retry-After:
+              required: true
+              schema:
+                type: integer
+                format: int32
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '503':
+          description: Service unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+      security:
+        - SessionCookieAuth: []
+  /images/{imageIdentifier}:
+    get:
+      operationId: ImageOperations_getImage
+      description: Return private WebP bytes only after fresh image_read authorization in the effective Account. Foreign or missing image identifiers return 404. No public URL, signed URL or cached shared response is issued.
+      parameters:
+        - name: imageIdentifier
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/KPool.Common.Uuid'
+      responses:
+        '200':
+          description: The request has succeeded.
+          headers:
+            cache-control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+          content:
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '403':
+          description: Access is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '422':
           description: Client error
           content:
             application/json:
@@ -132,7 +362,7 @@ paths:
   /principal-groups:
     get:
       operationId: PrincipalManagementOperations_listPrincipalGroups
-      description: List the current effective Account's groups in created-at/identifier order, including Owners and Default groups. Members and roles are ordered by identifier and scoped to the Account (system roles are included). Requires active corporation Account, direct Account membership and active Advertisement Principal and principal_group_manage permission. No arbitrary Account or Principal selection is accepted. Does not create authorization data. Empty collections are arrays.
+      description: List the current effective Account's groups in created-at/identifier order, including Owners, Default and Administrator groups. Members and roles are ordered by identifier and scoped to the Account (system roles are included). Requires active corporation Account, direct Account membership and active Advertisement Principal and principal_group_manage permission. No arbitrary Account or Principal selection is accepted. Does not create authorization data. Empty collections are arrays.
       parameters: []
       responses:
         '200':
@@ -492,12 +722,15 @@ components:
             enum:
               - principal_group_read
               - principal_group_manage
+              - image_read
+              - image_upload
         resourceTypes:
           type: array
           items:
             type: string
             enum:
               - principal_group
+              - image
         condition:
           type: object
           properties:
@@ -612,6 +845,30 @@ components:
         memberCount:
           type: integer
           format: int32
+    UploadImageRequest:
+      type: object
+      required:
+        - base64EncodedImage
+      properties:
+        base64EncodedImage:
+          type: string
+          maxLength: 13981016
+          description: Raw base64 (not a data URL) of JPEG, PNG or WebP, at most 10 MiB decoded and 13,981,016 encoded characters. Maximum 20,000,000 pixels, each dimension at most 16,383. Converted to WebP without resizing or cropping. Requires rights to use the material for advertising.
+    UploadedImage:
+      type: object
+      required:
+        - imageIdentifier
+        - imageUrl
+        - uploadedAt
+      properties:
+        imageIdentifier:
+          $ref: '#/components/schemas/KPool.Common.Uuid'
+        imageUrl:
+          type: string
+          description: Relative API URL for authenticated image retrieval.
+        uploadedAt:
+          type: string
+          format: date-time
   securitySchemes:
     SessionCookieAuth:
       type: apiKey

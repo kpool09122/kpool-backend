@@ -26,6 +26,7 @@ class S3AdapterContractTest extends TestCase
         $config = require __DIR__ . '/../../../../config/filesystems.php';
         foreach ([
             ['s3', 'public-images', '', 'images/example.webp', 'images/example.webp'],
+            ['advertisement-images', 'private-files', 'advertisement-images', 'images/example.webp', 'advertisement-images/images/example.webp'],
             ['verification-documents', 'private-files', 'verification-documents', 'accounts/example/document.pdf', 'verification-documents/accounts/example/document.pdf'],
         ] as [$name, $bucket, $root, $path, $key]) {
             $handler = new MockHandler();

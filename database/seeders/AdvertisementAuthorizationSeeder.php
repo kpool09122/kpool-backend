@@ -4,7 +4,12 @@ declare(strict_types=1);
 
 namespace Database\Seeders;
 
+use Application\Models\Advertisement\Principal as PrincipalModel;
 use Illuminate\Database\Seeder;
+use Source\Advertisement\Principal\Domain\Entity\PrincipalGroup;
+use Source\Advertisement\Principal\Domain\Factory\PrincipalGroupFactoryInterface;
+use Source\Advertisement\Principal\Domain\Repository\PrincipalGroupRepositoryInterface;
+use Source\Shared\Domain\ValueObject\AccountIdentifier;
 use Source\Advertisement\Principal\Domain\Entity\Policy;
 use Source\Advertisement\Principal\Domain\Entity\Role;
 use Source\Advertisement\Principal\Domain\Repository\PolicyRepositoryInterface;
@@ -21,11 +26,28 @@ class AdvertisementAuthorizationSeeder extends Seeder
     public function __construct(
         private readonly PolicyRepositoryInterface $policyRepository,
         private readonly RoleRepositoryInterface $roleRepository,
+        private readonly PrincipalGroupRepositoryInterface $principalGroupRepository,
+        private readonly PrincipalGroupFactoryInterface $principalGroupFactory,
     ) {
     }
 
     public function run(): void
     {
+        $imageRead = new PolicyIdentifier('09940000-0000-7000-8000-000000000001');
+        $imageUpload = new PolicyIdentifier('09940000-0000-7000-8000-000000000002');
+        $this->policyRepository->save(new Policy($imageRead, 'IMAGE_READ', [new Statement(Effect::ALLOW, [Action::IMAGE_READ], [ResourceType::IMAGE])], null));
+        $this->policyRepository->save(new Policy($imageUpload, 'IMAGE_UPLOAD', [new Statement(Effect::ALLOW, [Action::IMAGE_UPLOAD], [ResourceType::IMAGE])], null));
+        $administrator = new Role(new RoleIdentifier('09940000-0000-7000-8000-000000000003'), Role::ADMINISTRATOR, [$imageRead, $imageUpload], null);
+        $this->roleRepository->save($administrator);
+        foreach (PrincipalModel::query()->select('account_id')->distinct()->cursor() as $principal) {
+            $account = new AccountIdentifier($principal->account_id);
+            $group = $this->principalGroupRepository->findByAccountIdAndName($account, PrincipalGroup::ADMINISTRATOR_GROUP_NAME)
+                ?? $this->principalGroupFactory->create(PrincipalGroup::ADMINISTRATOR_GROUP_NAME, [], $account);
+            if (! $group->hasRole($administrator->roleIdentifier())) {
+                $group->addRole($administrator);
+                $this->principalGroupRepository->save($group);
+            }
+        }
         $read = new PolicyIdentifier('09820000-0000-7000-8000-000000000001');
         $manage = new PolicyIdentifier('09820000-0000-7000-8000-000000000002');
         $this->policyRepository->save(new Policy($read, 'PRINCIPAL_GROUP_READ', [
