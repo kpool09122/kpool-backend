@@ -6,7 +6,17 @@ namespace Application\Providers\Advertisement;
 
 use Illuminate\Support\ServiceProvider;
 use Source\Advertisement\Advertisement\Domain\Factory\AdvertisementFactoryInterface;
+use Source\Advertisement\Advertisement\Domain\Repository\AdvertisementRepositoryInterface;
 use Source\Advertisement\Advertisement\Infrastructure\Factory\AdvertisementFactory;
+use Source\Advertisement\Advertisement\Infrastructure\Repository\AdvertisementRepository;
+use Source\Advertisement\AdvertisementRequest\Domain\Factory\AdvertisementRequestFactoryInterface;
+use Source\Advertisement\AdvertisementRequest\Domain\Repository\AdvertisementRequestRepositoryInterface;
+use Source\Advertisement\AdvertisementRequest\Infrastructure\Factory\AdvertisementRequestFactory;
+use Source\Advertisement\AdvertisementRequest\Infrastructure\Repository\AdvertisementRequestRepository;
+use Source\Advertisement\Image\Domain\Factory\ImageFactoryInterface;
+use Source\Advertisement\Image\Domain\Repository\ImageRepositoryInterface;
+use Source\Advertisement\Image\Infrastructure\Factory\ImageFactory;
+use Source\Advertisement\Image\Infrastructure\Repository\ImageRepository;
 use Source\Advertisement\Principal\Application\Service\AccountMembershipServiceInterface;
 use Source\Advertisement\Principal\Domain\Factory\PolicyFactoryInterface;
 use Source\Advertisement\Principal\Domain\Factory\PrincipalFactoryInterface;
@@ -32,6 +42,11 @@ class DomainServiceProvider extends ServiceProvider
 {
     public function boot(): void
     {
+        $this->app->singleton(AdvertisementRequestRepositoryInterface::class, AdvertisementRequestRepository::class);
+        $this->app->singleton(AdvertisementRepositoryInterface::class, AdvertisementRepository::class);
+        $this->app->singleton(AdvertisementRequestFactoryInterface::class, AdvertisementRequestFactory::class);
+        $this->app->singleton(ImageRepositoryInterface::class, ImageRepository::class);
+        $this->app->singleton(ImageFactoryInterface::class, ImageFactory::class);
         $this->app->singleton(AdvertisementFactoryInterface::class, AdvertisementFactory::class);
         $this->app->singleton(AccountMembershipServiceInterface::class, AccountMembershipService::class);
         $this->app->singleton(PrincipalFactoryInterface::class, PrincipalFactory::class);
