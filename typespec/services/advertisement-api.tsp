@@ -149,8 +149,8 @@ model UploadedImage {
   uploadedAt: utcDateTime;
 }
 model UploadImageRequest {
-  @doc("Raw base64 (not a data URL) of JPEG, PNG or WebP, at most 10 MiB decoded and 13,981,016 encoded characters. Maximum 20,000,000 pixels, each dimension at most 16,383. Converted to WebP without resizing or cropping. Requires rights to use the material for advertising.")
-  @maxLength(13981016)
+  @doc("Raw base64 (not a data URL) of JPEG, PNG or WebP, at most 5 MiB decoded and 6,990,508 encoded characters. Maximum 20,000,000 pixels, each dimension at most 16,383. Converted to WebP without resizing or cropping. Requires rights to use the material for advertising.")
+  @maxLength(6990508)
   base64EncodedImage: string;
 }
 model UploadImageResponse {

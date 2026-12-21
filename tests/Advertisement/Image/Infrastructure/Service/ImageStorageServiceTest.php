@@ -181,11 +181,29 @@ class ImageStorageServiceTest extends TestCase
         }
     }
 
+    public function testAcceptsFiveMiBAndRejectsOneMoreByteWithTheSameBase64Length(): void
+    {
+        $disk = Storage::fake('advertisement-images');
+        $imageStorageService = new ImageStorageService(new NullLogger());
+        $png = base64_decode(AdvertisementImageTestData::encodedImage(), true);
+        self::assertIsString($png);
+        $bytes = str_pad($png, 5 * 1024 * 1024, "\0");
+        $encoded = base64_encode($bytes);
+        $oversized = base64_encode($bytes . "\0");
+        self::assertSame(strlen($encoded), strlen($oversized));
+
+        $path = $imageStorageService->upload($encoded);
+        $disk->assertExists((string) $path);
+
+        $this->expectException(InvalidBase64ImageException::class);
+        $imageStorageService->upload($oversized);
+    }
+
     public function testRejectsInvalidUnsupportedAndOversizedInputWithoutWriting(): void
     {
         Storage::fake('advertisement-images');
         $imageStorageService = new ImageStorageService(new NullLogger());
-        foreach (['!', base64_encode('not an image'), base64_encode('<svg xmlns="http://www.w3.org/2000/svg"/>'), str_repeat('A', 13981017)] as $input) {
+        foreach (['!', base64_encode('not an image'), base64_encode('<svg xmlns="http://www.w3.org/2000/svg"/>'), str_repeat('A', 6_990_509)] as $input) {
             try {
                 $imageStorageService->upload($input);
                 self::fail('Invalid input must fail.');

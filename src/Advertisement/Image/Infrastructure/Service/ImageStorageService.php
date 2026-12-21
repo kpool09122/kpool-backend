@@ -28,11 +28,11 @@ readonly class ImageStorageService implements ImageStorageServiceInterface
      * @throws RuntimeException */
     public function upload(string $base64EncodedImage): ImagePath
     {
-        if (strlen($base64EncodedImage) > 13981016) {
+        if (strlen($base64EncodedImage) > self::MAX_BASE64_LENGTH) {
             throw new InvalidBase64ImageException();
         }
         $bytes = base64_decode($base64EncodedImage, true);
-        if ($bytes === false || strlen($bytes) > 10485760) {
+        if ($bytes === false || strlen($bytes) > self::MAX_IMAGE_BYTES) {
             throw new InvalidBase64ImageException();
         }
         $size = @getimagesizefromstring($bytes);
