@@ -23,5 +23,6 @@ interface ImageStorageServiceInterface
 
     public function read(ImagePath $path): string;
 
+    /** トランザクション中はコミット後に削除を試み、失敗時は例外を報告する。 */
     public function delete(ImagePath $path): void;
 }

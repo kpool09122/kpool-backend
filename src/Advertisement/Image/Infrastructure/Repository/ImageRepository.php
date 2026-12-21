@@ -39,6 +39,12 @@ class ImageRepository implements ImageRepositoryInterface
             ->map(fn (ImageModel $model): Image => $this->toEntity($model))->all();
     }
 
+    public function delete(Image $image): void
+    {
+        ImageModel::query()->where('id', (string) $image->imageIdentifier())
+            ->where('account_id', (string) $image->accountIdentifier())->delete();
+    }
+
     private function toEntity(ImageModel $model): Image
     {
         return new Image(new ImageIdentifier($model->id), new AccountIdentifier($model->account_id), new ImagePath($model->image_path), new PrincipalIdentifier($model->uploader_id), $model->uploaded_at->toDateTimeImmutable());

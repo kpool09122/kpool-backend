@@ -14,6 +14,8 @@ interface ImageRepositoryInterface
 
     public function save(Image $image): void;
 
+    public function delete(Image $image): void;
+
     /** @return Image[] */
     public function findByAccount(AccountIdentifier $accountIdentifier): array;
 }
