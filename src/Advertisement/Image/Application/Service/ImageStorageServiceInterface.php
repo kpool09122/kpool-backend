@@ -10,6 +10,9 @@ use Source\Shared\Domain\ValueObject\ImagePath;
 
 interface ImageStorageServiceInterface
 {
+    public const int MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+    public const int MAX_BASE64_LENGTH = 6_990_508;
+
     /**
      * トランザクション内で保存した画像は、ロールバック時に削除を試みる。
      *
