@@ -13,6 +13,7 @@ class Role
 {
     public const string OWNER = 'Owner';
     public const string GENERAL = 'General';
+    public const string ADMINISTRATOR = 'Administrator';
 
     /** @param PolicyIdentifier[] $policies */
     public function __construct(

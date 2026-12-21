@@ -3,6 +3,9 @@
 declare(strict_types=1);
 
 return [
+    'advertisement_image_not_found' => '광고 이미지를 찾을 수 없습니다.',
+    'invalid_advertisement_image_identifier' => '이미지 식별자가 올바르지 않습니다.',
+    'invalid_advertisement_image_list_query' => '광고 이미지 목록 조회 조건이 올바르지 않습니다.',
     'payment_method_not_found' => '결제 수단을 찾을 수 없습니다.',
     'payment_method_already_exists' => '이미 등록된 결제 수단입니다.',
     'invalid_payment_method' => '이 결제에서는 지정한 결제 수단을 사용할 수 없습니다.',

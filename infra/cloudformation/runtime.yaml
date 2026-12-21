@@ -748,6 +748,26 @@ Resources:
             Condition:
               StringEquals:
                 s3:x-amz-acl: bucket-owner-full-control
+          - Effect: Allow
+            Action:
+            - s3:GetObject
+            - s3:PutObject
+            - s3:DeleteObject
+            Resource:
+              Fn::Join:
+              - ''
+              - - Ref: FilesBucketArn
+                - /advertisement-images/*
+          - Effect: Allow
+            Action: s3:PutObjectAcl
+            Resource:
+              Fn::Join:
+              - ''
+              - - Ref: FilesBucketArn
+                - /advertisement-images/*
+            Condition:
+              StringEquals:
+                s3:x-amz-acl: bucket-owner-full-control
           # HeadObject needs bucket-level ListBucket to return 404 for missing documents.
           # A prefix condition would not match HeadObject, which has no prefix parameter.
           - Effect: Allow

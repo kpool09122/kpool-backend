@@ -219,7 +219,8 @@ class CloudFormationContracts(unittest.TestCase):
         runtime = self.templates['runtime']['Resources']
         for role, expected in (
             ('ApiTaskRole', [('ImagesBucketArn', '/images/*'),
-                             ('FilesBucketArn', '/verification-documents/*')]),
+                             ('FilesBucketArn', '/verification-documents/*'),
+                             ('FilesBucketArn', '/advertisement-images/*')]),
             ('WorkerTaskRole', [('ImagesBucketArn', '/images/*')]),
         ):
             with self.subTest(role=role):

@@ -3,6 +3,9 @@
 declare(strict_types=1);
 
 return [
+    'advertisement_image_not_found' => 'No se encontró la imagen publicitaria.',
+    'invalid_advertisement_image_identifier' => 'El identificador de imagen no es válido.',
+    'invalid_advertisement_image_list_query' => 'Los parámetros de la lista de imágenes publicitarias no son válidos.',
     'payment_method_not_found' => 'No se encontró el método de pago.',
     'payment_method_already_exists' => 'Este método de pago ya está registrado.',
     'invalid_payment_method' => 'El método de pago no está disponible para este pago.',
