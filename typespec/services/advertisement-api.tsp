@@ -24,7 +24,7 @@ model PrincipalConditionClause {
 
 model PrincipalPolicyStatement {
   effect: "allow" | "deny";
-  actions: ("principal_group_read" | "principal_group_manage" | "image_read" | "image_upload" | "image_delete" | "advertisement_create")[];
+  actions: ("principal_group_read" | "principal_group_manage" | "image_read" | "image_upload" | "image_delete" | "advertisement_create" | "advertisement_read")[];
   resourceTypes: ("principal_group" | "image" | "advertisement")[];
   condition: { clauses: PrincipalConditionClause[] } | null;
 }
@@ -55,7 +55,7 @@ interface ActivationOperations {
   @route("/activation")
   @useAuth(SessionCookieAuth)
   @post
-  @doc("Explicitly enable Advertisement for the original authenticated identity and current effective Account. No identity or account input is accepted. Requires an active corporation Account and active direct membership. All members join Default with General; Account Owners also join Owners with Owner and Administrator with Administrator (image read/upload/delete and advertisement create). All activations prepare the Administrator group but do not add general members to it. Duplicate enrollment returns 409 without restoring status or permissions. Does not register an advertiser, review documents, register cards or authorize ad publication.")
+  @doc("Explicitly enable Advertisement for the original authenticated identity and current effective Account. No identity or account input is accepted. Requires an active corporation Account and active direct membership. All members join Default with General; Account Owners also join Owners with Owner and Administrator with Administrator (image read/upload/delete and advertisement create/read). All activations prepare the Administrator group but do not add general members to it. Duplicate enrollment returns 409 without restoring status or permissions. Does not register an advertiser, review documents, register cards or authorize ad publication.")
   activateAdvertisement(): ActivateAdvertisementResponse | UnauthorizedProblemResponse | ForbiddenProblemResponse | ConflictProblemResponse | CsrfTokenMismatchProblemResponse | TooManyRequestsProblemResponse | InternalServerErrorProblemResponse | ServiceUnavailableProblemResponse;
 }
 
@@ -225,7 +225,40 @@ model CreateAdvertisementResponse {
   @statusCode statusCode: 201;
   @body body: { advertisementIdentifier: Uuid; };
 }
+model AdvertisementSummary {
+  advertisementIdentifier: Uuid;
+  wikiIdentifier: Uuid;
+  imageIdentifier: Uuid;
+  @doc("Relative URL of the existing corporation-scoped authenticated image preview API; requires image_read permission separately.")
+  imageUrl: string;
+  @doc("Cost per click in USD cents.")
+  @minValue(20) @maxValue(9223372036854775807) cpc: int64;
+  @doc("Budget for the contract period in USD cents.")
+  @minValue(20) @maxValue(9223372036854775807) budget: int64;
+  startsAt: utcDateTime;
+  @doc("Exclusive end of the contract period.")
+  endsAt: utcDateTime;
+  status: "unpublished" | "active" | "stopped";
+}
+model ListAdvertisementsResponse {
+  @statusCode statusCode: 200;
+  @body body: {
+    advertisements: AdvertisementSummary[];
+    nextCursor: string | null;
+  };
+}
 interface AdvertisementOperations {
+  @route("/advertisements")
+  @useAuth(SessionCookieAuth)
+  @get
+  @doc("List only the selected corporation's advertisements, including unpublished, active and stopped, in advertisementIdentifier descending order. Requires active direct membership of the server-resolved Account, active Advertisement Principal and fresh advertisement_read permission (initially Administrator only). Uses the common advertisement_read Action on advertisement resources for list/detail authorization. An unenrolled Advertisement Principal returns 404 at context resolution. Account/Principal input cannot change the selection. Returns an empty advertisements array and null nextCursor when empty. Missing read permission returns 403. Amounts are USD cents; imageUrl uses the existing corporation-scoped preview API. No destination URL, review history or delivery statistics are returned.")
+  listAdvertisements(
+    @doc("Omit for the first page, otherwise use the preceding nextCursor.")
+    @query @maxLength(2048) cursor?: string | null,
+    @doc("Maximum number of advertisements to return; defaults to 10.")
+    @query @minValue(1) @maxValue(100) perPage?: int32 | null,
+  ): ListAdvertisementsResponse | UnauthorizedProblemResponse | ForbiddenProblemResponse | NotFoundProblemResponse | UnprocessableEntityProblemResponse | TooManyRequestsProblemResponse | InternalServerErrorProblemResponse | ServiceUnavailableProblemResponse;
+
   @route("/advertisements")
   @useAuth(SessionCookieAuth)
   @post

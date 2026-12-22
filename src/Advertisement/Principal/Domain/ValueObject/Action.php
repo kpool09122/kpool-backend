@@ -7,6 +7,7 @@ namespace Source\Advertisement\Principal\Domain\ValueObject;
 enum Action: string
 {
     case ADVERTISEMENT_CREATE = 'advertisement_create';
+    case ADVERTISEMENT_READ = 'advertisement_read';
     case IMAGE_READ = 'image_read';
     case IMAGE_UPLOAD = 'image_upload';
     case IMAGE_DELETE = 'image_delete';

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 return [
+    'invalid_advertisement_list_query' => 'Invalid advertisement list query.',
     'advertisement_wiki_not_found' => 'The target Wiki was not found.',
     'invalid_advertisement' => 'The advertisement input is invalid.',
     'advertisement_image_not_found' => 'The advertisement image was not found.',
