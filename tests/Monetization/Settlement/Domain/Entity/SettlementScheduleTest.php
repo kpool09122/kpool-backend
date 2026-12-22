@@ -5,11 +5,12 @@ declare(strict_types=1);
 namespace Tests\Monetization\Settlement\Domain\Entity;
 
 use DateTimeImmutable;
-use DomainException;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
 use Source\Monetization\Account\Domain\ValueObject\MonetizationAccountIdentifier;
 use Source\Monetization\Settlement\Domain\Entity\SettlementSchedule;
+use Source\Monetization\Settlement\Domain\Exception\SettlementBalanceRequiredException;
+use Source\Monetization\Settlement\Domain\Exception\SettlementCurrencyMismatchException;
 use Source\Monetization\Settlement\Domain\ValueObject\SettlementInterval;
 use Source\Monetization\Settlement\Domain\ValueObject\SettlementScheduleIdentifier;
 use Source\Shared\Domain\ValueObject\Currency;
@@ -200,7 +201,7 @@ class SettlementScheduleTest extends TestCase
             threshold: new Money(6000, Currency::USD)
         );
 
-        $this->expectException(DomainException::class);
+        $this->expectException(SettlementBalanceRequiredException::class);
 
         $schedule->isDue(new DateTimeImmutable('2024-01-10'), null);
     }
@@ -219,7 +220,7 @@ class SettlementScheduleTest extends TestCase
             threshold: new Money(5000, Currency::JPY)
         );
 
-        $this->expectException(DomainException::class);
+        $this->expectException(SettlementCurrencyMismatchException::class);
 
         $schedule->isDue(new DateTimeImmutable('2024-01-10'), new Money(6000, Currency::USD));
     }

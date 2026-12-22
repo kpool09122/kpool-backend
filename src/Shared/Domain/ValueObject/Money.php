@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace Source\Shared\Domain\ValueObject;
 
-use DomainException;
 use InvalidArgumentException;
+use Source\Shared\Domain\Exception\MoneyCurrencyMismatchException;
+use Source\Shared\Domain\Exception\NegativeMoneyResultException;
 
 readonly class Money
 {
@@ -50,7 +51,7 @@ readonly class Money
         $this->assertSameCurrency($other);
         $result = $this->amount - $other->amount();
         if ($result < 0) {
-            throw new DomainException('Resulting amount cannot be negative.');
+            throw new NegativeMoneyResultException();
         }
 
         return new Money($result, $this->currency);
@@ -59,7 +60,7 @@ readonly class Money
     private function assertSameCurrency(Money $other): void
     {
         if (! $this->isSameCurrency($other)) {
-            throw new DomainException('Currency mismatch.');
+            throw new MoneyCurrencyMismatchException();
         }
     }
 }

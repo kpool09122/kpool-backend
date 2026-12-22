@@ -5,11 +5,12 @@ declare(strict_types=1);
 namespace Tests\Monetization\Settlement\Domain\Entity;
 
 use DateTimeImmutable;
-use DomainException;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
 use Source\Monetization\Account\Domain\ValueObject\MonetizationAccountIdentifier;
 use Source\Monetization\Settlement\Domain\Entity\Transfer;
+use Source\Monetization\Settlement\Domain\Exception\InvalidTransferStatusException;
+use Source\Monetization\Settlement\Domain\Exception\StripeTransferIdAlreadyRecordedException;
 use Source\Monetization\Settlement\Domain\ValueObject\SettlementBatchIdentifier;
 use Source\Monetization\Settlement\Domain\ValueObject\StripeTransferId;
 use Source\Monetization\Settlement\Domain\ValueObject\TransferIdentifier;
@@ -90,7 +91,7 @@ class TransferTest extends TestCase
             stripeTransferId: new StripeTransferId('tr_original12345678901234'),
         );
 
-        $this->expectException(DomainException::class);
+        $this->expectException(StripeTransferIdAlreadyRecordedException::class);
         $this->expectExceptionMessage('Stripe transfer ID already recorded.');
 
         $transfer->recordStripeTransferId(new StripeTransferId('tr_new123456789012345678'));
@@ -125,7 +126,7 @@ class TransferTest extends TestCase
         $transfer = $this->createTransfer();
         $transfer->markSent(new DateTimeImmutable());
 
-        $this->expectException(DomainException::class);
+        $this->expectException(InvalidTransferStatusException::class);
 
         $transfer->markSent(new DateTimeImmutable('+1 hour'));
     }
@@ -176,7 +177,7 @@ class TransferTest extends TestCase
         $transfer = $this->createTransfer();
         $transfer->markSent(new DateTimeImmutable());
 
-        $this->expectException(DomainException::class);
+        $this->expectException(InvalidTransferStatusException::class);
 
         $transfer->markFailed('bank_error', new DateTimeImmutable('+1 hour'));
     }

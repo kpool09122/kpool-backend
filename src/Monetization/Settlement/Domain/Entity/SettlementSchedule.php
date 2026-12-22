@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Source\Monetization\Settlement\Domain\Entity;
 
 use DateTimeImmutable;
-use DomainException;
 use InvalidArgumentException;
 use Source\Monetization\Account\Domain\ValueObject\MonetizationAccountIdentifier;
+use Source\Monetization\Settlement\Domain\Exception\SettlementBalanceRequiredException;
+use Source\Monetization\Settlement\Domain\Exception\SettlementCurrencyMismatchException;
+use Source\Monetization\Settlement\Domain\Exception\SettlementThresholdNotConfiguredException;
 use Source\Monetization\Settlement\Domain\ValueObject\SettlementInterval;
 use Source\Monetization\Settlement\Domain\ValueObject\SettlementScheduleIdentifier;
 use Source\Shared\Domain\ValueObject\Money;
@@ -63,16 +65,19 @@ class SettlementSchedule
 
     public function isDue(DateTimeImmutable $currentDate, ?Money $availableBalance = null): bool
     {
-        if ($this->interval === SettlementInterval::THRESHOLD) {
-            if ($availableBalance === null) {
-                throw new DomainException('Available balance is required for threshold-based schedule.');
-            }
-            $this->assertThresholdCurrency($availableBalance);
-
-            return $availableBalance->amount() >= ($this->threshold ?? throw new DomainException('Threshold is required.'))->amount();
+        if ($this->interval !== SettlementInterval::THRESHOLD) {
+            return $currentDate >= $this->nextPayoutDate();
         }
 
-        return $currentDate >= $this->nextPayoutDate();
+        if ($availableBalance === null) {
+            throw new SettlementBalanceRequiredException();
+        }
+        $threshold = $this->threshold ?? throw new SettlementThresholdNotConfiguredException();
+        if (! $availableBalance->isSameCurrency($threshold)) {
+            throw new SettlementCurrencyMismatchException('Available balance currency does not match threshold currency.');
+        }
+
+        return $availableBalance->amount() >= $threshold->amount();
     }
 
     public function advance(): void
@@ -114,16 +119,6 @@ class SettlementSchedule
     {
         if ($this->interval === SettlementInterval::THRESHOLD && $this->threshold === null) {
             throw new InvalidArgumentException('Threshold amount is required for threshold-based schedule.');
-        }
-    }
-
-    private function assertThresholdCurrency(Money $availableBalance): void
-    {
-        if ($this->threshold === null) {
-            throw new DomainException('Threshold is not configured.');
-        }
-        if (! $availableBalance->isSameCurrency($this->threshold)) {
-            throw new DomainException('Available balance currency does not match threshold currency.');
         }
     }
 }

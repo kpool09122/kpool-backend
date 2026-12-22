@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Monetization\Settlement\Domain\Service;
 
-use DomainException;
 use Illuminate\Contracts\Container\BindingResolutionException;
+use Source\Monetization\Settlement\Domain\Exception\SettlementCurrencyMismatchException;
+use Source\Monetization\Settlement\Domain\Exception\SettlementFeeExceedsGrossAmountException;
 use Source\Monetization\Settlement\Domain\Service\FeeCalculatorServiceInterface;
 use Source\Monetization\Shared\ValueObject\Percentage;
 use Source\Shared\Domain\ValueObject\Currency;
@@ -46,7 +47,7 @@ class FeeCalculatorServiceTest extends TestCase
     {
         $calculator = $this->app()->make(FeeCalculatorServiceInterface::class);
 
-        $this->expectException(DomainException::class);
+        $this->expectException(SettlementCurrencyMismatchException::class);
 
         $calculator->calculate(
             new Money(10000, Currency::JPY),
@@ -66,7 +67,7 @@ class FeeCalculatorServiceTest extends TestCase
     {
         $calculator = $this->app()->make(FeeCalculatorServiceInterface::class);
 
-        $this->expectException(DomainException::class);
+        $this->expectException(SettlementFeeExceedsGrossAmountException::class);
 
         $calculator->calculate(
             new Money(100, Currency::KRW),

@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace Source\Monetization\Settlement\Domain\Service;
 
-use DomainException;
+use Source\Monetization\Settlement\Domain\Exception\SettlementCurrencyMismatchException;
+use Source\Monetization\Settlement\Domain\Exception\SettlementFeeExceedsGrossAmountException;
 use Source\Monetization\Shared\ValueObject\Percentage;
 use Source\Shared\Domain\ValueObject\Money;
 
@@ -18,7 +19,7 @@ readonly class FeeCalculatorService implements FeeCalculatorServiceInterface
     ): Money {
         $fixedFeeAmount = $fixedFee?->amount() ?? 0;
         if ($fixedFee !== null && ! $fixedFee->isSameCurrency($grossAmount)) {
-            throw new DomainException('Fixed fee currency must match gross amount.');
+            throw new SettlementCurrencyMismatchException('Fixed fee currency must match gross amount.');
         }
 
         $gatewayFeeAmount = intdiv($grossAmount->amount() * $gatewayFeeRate->value(), 100);
@@ -26,7 +27,7 @@ readonly class FeeCalculatorService implements FeeCalculatorServiceInterface
         $totalFeeAmount = $gatewayFeeAmount + $platformFeeAmount + $fixedFeeAmount;
 
         if ($totalFeeAmount > $grossAmount->amount()) {
-            throw new DomainException('Total fee cannot exceed gross amount.');
+            throw new SettlementFeeExceedsGrossAmountException('Total fee cannot exceed gross amount.');
         }
 
         return new Money($totalFeeAmount, $grossAmount->currency());

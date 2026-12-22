@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace Source\Monetization\Settlement\Domain\Entity;
 
 use DateTimeImmutable;
-use DomainException;
 use InvalidArgumentException;
 use Source\Monetization\Account\Domain\ValueObject\MonetizationAccountIdentifier;
+use Source\Monetization\Settlement\Domain\Exception\InvalidTransferStatusException;
+use Source\Monetization\Settlement\Domain\Exception\StripeTransferIdAlreadyRecordedException;
 use Source\Monetization\Settlement\Domain\ValueObject\SettlementBatchIdentifier;
 use Source\Monetization\Settlement\Domain\ValueObject\StripeTransferId;
 use Source\Monetization\Settlement\Domain\ValueObject\TransferIdentifier;
@@ -87,7 +88,7 @@ class Transfer
     public function recordStripeTransferId(StripeTransferId $stripeTransferId): void
     {
         if ($this->stripeTransferId !== null) {
-            throw new DomainException('Stripe transfer ID already recorded.');
+            throw new StripeTransferIdAlreadyRecordedException();
         }
 
         $this->stripeTransferId = $stripeTransferId;
@@ -96,7 +97,7 @@ class Transfer
     public function markSent(DateTimeImmutable $sentAt): void
     {
         if ($this->status !== TransferStatus::PENDING) {
-            throw new DomainException('Transfer is not pending.');
+            throw new InvalidTransferStatusException('Transfer is not pending.');
         }
 
         $this->status = TransferStatus::SENT;
@@ -106,7 +107,7 @@ class Transfer
     public function markFailed(string $reason, DateTimeImmutable $failedAt): void
     {
         if ($this->status === TransferStatus::SENT) {
-            throw new DomainException('Sent transfer cannot be marked as failed.');
+            throw new InvalidTransferStatusException('Sent transfer cannot be marked as failed.');
         }
         if (trim($reason) === '') {
             throw new InvalidArgumentException('Failure reason must not be empty.');

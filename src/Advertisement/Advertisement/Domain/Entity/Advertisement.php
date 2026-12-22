@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace Source\Advertisement\Advertisement\Domain\Entity;
 
-use DomainException;
+use Source\Advertisement\Advertisement\Domain\Exception\AdvertisementDeliveryControlUnavailableException;
+use Source\Advertisement\Advertisement\Domain\Exception\InvalidAdvertisementChangeRequestException;
 use Source\Advertisement\Advertisement\Domain\ValueObject\AdvertisementIdentifier;
 use Source\Advertisement\Advertisement\Domain\ValueObject\AdvertisementStatus;
 use Source\Advertisement\Advertisement\Domain\ValueObject\AdvertisementTerms;
@@ -56,34 +57,34 @@ class Advertisement
         return $this->status;
     }
 
-    /** @throws DomainException */
+    /** @throws AdvertisementDeliveryControlUnavailableException */
     public function stop(): void
     {
         if ($this->status === AdvertisementStatus::UNPUBLISHED) {
-            throw new DomainException('Unpublished advertisements cannot use delivery controls.');
+            throw new AdvertisementDeliveryControlUnavailableException();
         }
 
         $this->status = AdvertisementStatus::STOPPED;
     }
 
-    /** @throws DomainException */
+    /** @throws AdvertisementDeliveryControlUnavailableException */
     public function resume(): void
     {
         if ($this->status === AdvertisementStatus::UNPUBLISHED) {
-            throw new DomainException('Unpublished advertisements cannot use delivery controls.');
+            throw new AdvertisementDeliveryControlUnavailableException();
         }
 
         $this->status = AdvertisementStatus::ACTIVE;
     }
 
-    /** @throws DomainException */
+    /** @throws InvalidAdvertisementChangeRequestException */
     public function applyApprovedRequest(AdvertisementRequest $request): void
     {
         if ($request->status() !== AdvertisementRequestStatus::APPROVED
             || (string) $request->advertisementIdentifier() !== (string) $this->advertisementIdentifier
             || (string) $request->accountIdentifier() !== (string) $this->accountIdentifier
             || (string) $request->wikiIdentifier() !== (string) $this->wikiIdentifier) {
-            throw new DomainException('Only an approved change request for this advertisement, account and Wiki can be applied.');
+            throw new InvalidAdvertisementChangeRequestException();
         }
         $this->creative = $request->creative();
         $this->terms = $request->terms();

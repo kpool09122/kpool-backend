@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace Tests\Advertisement\AdvertisementRequest\Domain\Entity;
 
 use DateTimeImmutable;
-use DomainException;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Source\Advertisement\Advertisement\Domain\ValueObject\AdvertisementIdentifier;
 use Source\Advertisement\AdvertisementRequest\Domain\Entity\AdvertisementRequest;
+use Source\Advertisement\AdvertisementRequest\Domain\Exception\AdvertisementRequestNotPendingException;
 use Source\Advertisement\AdvertisementRequest\Domain\ValueObject\AdvertisementRequestStatus;
 use Source\Advertisement\AdvertisementRequest\Domain\ValueObject\RejectionReason;
 use Source\Advertisement\Principal\Domain\ValueObject\PrincipalIdentifier;
@@ -93,7 +93,7 @@ class AdvertisementRequestTest extends TestCase
                 $request->reject(new PrincipalIdentifier(Fixture::id(3)), new DateTimeImmutable('2026-01-03'), new RejectionReason('Another reason'));
             }
             self::fail('A completed review must be final.');
-        } catch (DomainException) {
+        } catch (AdvertisementRequestNotPendingException) {
             self::assertEquals($snapshot, $request);
         }
     }

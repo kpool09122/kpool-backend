@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Source\Account\Delegation\Domain\Entity;
 
 use DateTimeImmutable;
-use DomainException;
+use Source\Account\Delegation\Domain\Exception\DelegationNotPendingException;
 use Source\Account\Delegation\Domain\ValueObject\DelegationDirection;
 use Source\Account\Delegation\Domain\ValueObject\DelegationStatus;
 use Source\Account\Shared\Domain\ValueObject\AffiliationIdentifier;
@@ -103,7 +103,7 @@ class Delegation
     public function approve(): void
     {
         if (! $this->isPending()) {
-            throw new DomainException('Only pending delegations can be approved.');
+            throw new DelegationNotPendingException('Only pending delegations can be approved.');
         }
         $this->status = DelegationStatus::APPROVED;
         $this->approvedAt = new DateTimeImmutable();
@@ -112,7 +112,7 @@ class Delegation
     public function reject(): void
     {
         if (! $this->isPending()) {
-            throw new DomainException('Only pending delegations can be rejected.');
+            throw new DelegationNotPendingException('Only pending delegations can be rejected.');
         }
         $this->status = DelegationStatus::REJECTED;
         $this->rejectedAt = new DateTimeImmutable();

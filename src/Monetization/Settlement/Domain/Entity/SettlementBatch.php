@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace Source\Monetization\Settlement\Domain\Entity;
 
 use DateTimeImmutable;
-use DomainException;
 use InvalidArgumentException;
 use Source\Monetization\Account\Domain\ValueObject\MonetizationAccountIdentifier;
+use Source\Monetization\Settlement\Domain\Exception\InvalidSettlementBatchStatusException;
+use Source\Monetization\Settlement\Domain\Exception\InvalidSettlementPeriodException;
+use Source\Monetization\Settlement\Domain\Exception\SettlementCurrencyMismatchException;
+use Source\Monetization\Settlement\Domain\Exception\SettlementFeeExceedsGrossAmountException;
 use Source\Monetization\Settlement\Domain\ValueObject\SettlementBatchIdentifier;
 use Source\Monetization\Settlement\Domain\ValueObject\SettlementStatus;
 use Source\Shared\Domain\ValueObject\Currency;
@@ -148,7 +151,7 @@ class SettlementBatch
     public function markPaid(DateTimeImmutable $paidAt): void
     {
         if ($this->status !== SettlementStatus::PROCESSING) {
-            throw new DomainException('Batch must be processing before marking as paid.');
+            throw new InvalidSettlementBatchStatusException('Batch must be processing before marking as paid.');
         }
 
         $this->paidAt = $paidAt;
@@ -158,7 +161,7 @@ class SettlementBatch
     public function fail(string $reason, DateTimeImmutable $failedAt): void
     {
         if ($this->status === SettlementStatus::PAID) {
-            throw new DomainException('Paid batch cannot be marked as failed.');
+            throw new InvalidSettlementBatchStatusException('Paid batch cannot be marked as failed.');
         }
         if (trim($reason) === '') {
             throw new InvalidArgumentException('Failure reason must not be empty.');
@@ -177,28 +180,28 @@ class SettlementBatch
     private function assertPending(): void
     {
         if ($this->status !== SettlementStatus::PENDING) {
-            throw new DomainException('Batch is not pending.');
+            throw new InvalidSettlementBatchStatusException('Batch is not pending.');
         }
     }
 
     private function assertCurrency(Money $money): void
     {
         if ($money->currency() !== $this->currency) {
-            throw new DomainException('Currency mismatch for settlement batch.');
+            throw new SettlementCurrencyMismatchException('Currency mismatch for settlement batch.');
         }
     }
 
     private function assertPeriod(DateTimeImmutable $start, DateTimeImmutable $end): void
     {
         if ($end < $start) {
-            throw new DomainException('Settlement period end must not be before start.');
+            throw new InvalidSettlementPeriodException();
         }
     }
 
     private function assertFeeNotOverGross(Money $fee, Money $gross): void
     {
         if ($fee->amount() > $gross->amount()) {
-            throw new DomainException('Fee cannot exceed gross amount.');
+            throw new SettlementFeeExceedsGrossAmountException();
         }
     }
 

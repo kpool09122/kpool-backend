@@ -13,6 +13,7 @@ use Source\Monetization\Account\Domain\Repository\MonetizationAccountRepositoryI
 use Source\Monetization\Account\Domain\ValueObject\Capability;
 use Source\Monetization\Account\Domain\ValueObject\ConnectedAccountId;
 use Source\Monetization\Account\Domain\ValueObject\MonetizationAccountIdentifier;
+use Source\Monetization\Settlement\Application\UseCase\Command\ExecuteTransfer\ExecuteTransfer;
 use Source\Monetization\Settlement\Application\UseCase\Command\ExecuteTransfer\ExecuteTransferInput;
 use Source\Monetization\Settlement\Application\UseCase\Command\ExecuteTransfer\ExecuteTransferInterface;
 use Source\Monetization\Settlement\Domain\Entity\Transfer;
@@ -236,6 +237,32 @@ class ExecuteTransferTest extends TestCase
 
         $input = new ExecuteTransferInput($transferIdentifier);
         $useCase->process($input);
+    }
+
+    public function testMarksTransferAsFailedWithoutCallingGatewayWhenPayoutCapabilityIsMissing(): void
+    {
+        $transferIdentifier = new TransferIdentifier(StrTestHelper::generateUuid());
+        $monetizationAccountIdentifier = new MonetizationAccountIdentifier(StrTestHelper::generateUuid());
+        $transfer = $this->createTransfer($transferIdentifier, $monetizationAccountIdentifier);
+        $monetizationAccount = $this->createMonetizationAccount($monetizationAccountIdentifier);
+        $monetizationAccount->revokeCapability(Capability::RECEIVE_PAYOUT);
+
+        $transferRepository = $this->createMock(TransferRepositoryInterface::class);
+        $transferRepository->expects(self::once())->method('findById')->with($transferIdentifier)->willReturn($transfer);
+        $transferRepository->expects(self::once())->method('save')->with($transfer);
+
+        $monetizationAccountRepository = $this->createMock(MonetizationAccountRepositoryInterface::class);
+        $monetizationAccountRepository->expects(self::once())->method('findById')
+            ->with($monetizationAccountIdentifier)->willReturn($monetizationAccount);
+
+        $transferGateway = $this->createMock(TransferGatewayInterface::class);
+        $transferGateway->expects(self::never())->method('execute');
+
+        $useCase = new ExecuteTransfer($transferRepository, $monetizationAccountRepository, $transferGateway);
+        $useCase->process(new ExecuteTransferInput($transferIdentifier));
+
+        self::assertSame(TransferStatus::FAILED, $transfer->status());
+        self::assertSame((new CapabilityNotGrantedException(Capability::RECEIVE_PAYOUT))->getMessage(), $transfer->failureReason());
     }
 
     private function createTransfer(

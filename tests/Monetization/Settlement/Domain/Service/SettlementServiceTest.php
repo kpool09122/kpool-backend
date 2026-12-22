@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace Tests\Monetization\Settlement\Domain\Service;
 
 use DateTimeImmutable;
-use DomainException;
 use Illuminate\Contracts\Container\BindingResolutionException;
 use Source\Monetization\Account\Domain\ValueObject\MonetizationAccountIdentifier;
 use Source\Monetization\Settlement\Domain\Entity\SettlementSchedule;
+use Source\Monetization\Settlement\Domain\Exception\NoPaidAmountsToSettleException;
+use Source\Monetization\Settlement\Domain\Exception\SettlementCurrencyMismatchException;
+use Source\Monetization\Settlement\Domain\Exception\SettlementScheduleNotDueException;
 use Source\Monetization\Settlement\Domain\Service\SettlementServiceInterface;
 use Source\Monetization\Settlement\Domain\ValueObject\SettlementInterval;
 use Source\Monetization\Settlement\Domain\ValueObject\SettlementScheduleIdentifier;
@@ -87,7 +89,7 @@ class SettlementServiceTest extends TestCase
             5
         );
 
-        $this->expectException(DomainException::class);
+        $this->expectException(NoPaidAmountsToSettleException::class);
 
         $service->settle(
             $schedule,
@@ -119,7 +121,7 @@ class SettlementServiceTest extends TestCase
             5
         );
 
-        $this->expectException(DomainException::class);
+        $this->expectException(SettlementCurrencyMismatchException::class);
 
         $service->settle(
             $schedule,
@@ -154,7 +156,7 @@ class SettlementServiceTest extends TestCase
             5
         );
 
-        $this->expectException(DomainException::class);
+        $this->expectException(SettlementScheduleNotDueException::class);
 
         $service->settle(
             $schedule,
