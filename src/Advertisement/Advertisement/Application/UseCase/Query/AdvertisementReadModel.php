@@ -1,0 +1,37 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Source\Advertisement\Advertisement\Application\UseCase\Query;
+
+readonly class AdvertisementReadModel
+{
+    public function __construct(
+        public string $advertisementIdentifier,
+        public string $wikiIdentifier,
+        public string $imageIdentifier,
+        public string $imageUrl,
+        public int $cpc,
+        public int $budget,
+        public string $startsAt,
+        public string $endsAt,
+        public string $status,
+    ) {
+    }
+
+    /** @return array{advertisementIdentifier:string,wikiIdentifier:string,imageIdentifier:string,imageUrl:string,cpc:int,budget:int,startsAt:string,endsAt:string,status:string} */
+    public function toArray(): array
+    {
+        return [
+            'advertisementIdentifier' => $this->advertisementIdentifier,
+            'wikiIdentifier' => $this->wikiIdentifier,
+            'imageIdentifier' => $this->imageIdentifier,
+            'imageUrl' => $this->imageUrl,
+            'cpc' => $this->cpc,
+            'budget' => $this->budget,
+            'startsAt' => $this->startsAt,
+            'endsAt' => $this->endsAt,
+            'status' => $this->status,
+        ];
+    }
+}

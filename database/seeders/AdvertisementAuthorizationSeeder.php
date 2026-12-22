@@ -41,7 +41,9 @@ class AdvertisementAuthorizationSeeder extends Seeder
         $this->policyRepository->save(new Policy($imageDelete, 'IMAGE_DELETE', [new Statement(Effect::ALLOW, [Action::IMAGE_DELETE], [ResourceType::IMAGE])], null));
         $advertisementCreate = new PolicyIdentifier('10030000-0000-7000-8000-000000000001');
         $this->policyRepository->save(new Policy($advertisementCreate, 'ADVERTISEMENT_CREATE', [new Statement(Effect::ALLOW, [Action::ADVERTISEMENT_CREATE], [ResourceType::ADVERTISEMENT])], null));
-        $administrator = new Role(new RoleIdentifier('09940000-0000-7000-8000-000000000003'), Role::ADMINISTRATOR, [$imageRead, $imageUpload, $imageDelete, $advertisementCreate], null);
+        $advertisementRead = new PolicyIdentifier('10010000-0000-7000-8000-000000000001');
+        $this->policyRepository->save(new Policy($advertisementRead, 'ADVERTISEMENT_READ', [new Statement(Effect::ALLOW, [Action::ADVERTISEMENT_READ], [ResourceType::ADVERTISEMENT])], null));
+        $administrator = new Role(new RoleIdentifier('09940000-0000-7000-8000-000000000003'), Role::ADMINISTRATOR, [$imageRead, $imageUpload, $imageDelete, $advertisementCreate, $advertisementRead], null);
         $this->roleRepository->save($administrator);
         foreach (PrincipalModel::query()->select('account_id')->distinct()->cursor() as $principal) {
             $account = new AccountIdentifier($principal->account_id);

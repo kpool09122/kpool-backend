@@ -12,6 +12,9 @@ use Source\Advertisement\Advertisement\Application\Exception\WikiNotFoundExcepti
 use Source\Advertisement\Advertisement\Application\UseCase\Command\CreateAdvertisement\CreateAdvertisementInput;
 use Source\Advertisement\Advertisement\Application\UseCase\Command\CreateAdvertisement\CreateAdvertisementInterface;
 use Source\Advertisement\Advertisement\Application\UseCase\Command\CreateAdvertisement\CreateAdvertisementOutput;
+use Source\Advertisement\Advertisement\Application\UseCase\Query\ListAdvertisements\ListAdvertisementsInput;
+use Source\Advertisement\Advertisement\Application\UseCase\Query\ListAdvertisements\ListAdvertisementsInterface;
+use Source\Advertisement\Advertisement\Application\UseCase\Query\ListAdvertisements\ListAdvertisementsOutput;
 use Source\Advertisement\Advertisement\Domain\Repository\AdvertisementRepositoryInterface;
 use Source\Advertisement\Advertisement\Domain\ValueObject\AdvertisementStatus;
 use Source\Advertisement\Image\Application\Exception\ImageNotFoundException;
@@ -188,6 +191,11 @@ class CreateAdvertisementTest extends TestCase
         self::assertSame($input->creative(), $advertisement->creative());
         self::assertSame($input->terms(), $advertisement->terms());
         self::assertSame(AdvertisementStatus::UNPUBLISHED, $advertisement->status());
+        $listOutput = new ListAdvertisementsOutput();
+        $this->app()->make(ListAdvertisementsInterface::class)->process(new ListAdvertisementsInput($data->account, $data->principal), $listOutput);
+        $listed = $listOutput->toArray();
+        self::assertSame([(string) $advertisement->advertisementIdentifier()], array_column($listed['advertisements'], 'advertisementIdentifier'));
+        self::assertSame('unpublished', $listed['advertisements'][0]['status']);
         self::assertSame(['advertisementIdentifier' => (string) $advertisement->advertisementIdentifier()], $output->toArray());
         self::assertEquals($advertisement, $this->app()->make(AdvertisementRepositoryInterface::class)->findById($advertisement->advertisementIdentifier()));
         $this->assertDatabaseCount('advertisements', 1);

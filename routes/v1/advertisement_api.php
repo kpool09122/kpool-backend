@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Application\Http\Action\Advertisement\Advertisement\Command\CreateAdvertisement\CreateAdvertisementAction;
+use Application\Http\Action\Advertisement\Advertisement\Query\ListAdvertisements\ListAdvertisementsAction;
 use Application\Http\Action\Advertisement\Image\Command\DeleteImage\DeleteImageAction;
 use Application\Http\Action\Advertisement\Image\Command\UploadImage\UploadImageAction;
 use Application\Http\Action\Advertisement\Image\Query\GetImage\GetImageAction;
@@ -25,6 +26,7 @@ Route::middleware(['auth.api', 'resolve.actor', 'resolve.account', 'rate-limit:s
 Route::middleware(['auth.api', 'account.active', 'principal.active', 'resolve.actor', 'resolve.account', 'resolve.advertisement', 'rate-limit:screen,query'])->group(function () {
     Route::get('/principal-groups', ListPrincipalGroupsAction::class);
     Route::get('/members', ListMembersAction::class);
+    Route::get('/advertisements', ListAdvertisementsAction::class);
     Route::get('/images', ListImagesAction::class);
     Route::get('/images/{imageIdentifier}', GetImageAction::class)->whereUuid('imageIdentifier');
 });

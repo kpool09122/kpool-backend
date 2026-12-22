@@ -7,7 +7,7 @@ paths:
   /activation:
     post:
       operationId: ActivationOperations_activateAdvertisement
-      description: Explicitly enable Advertisement for the original authenticated identity and current effective Account. No identity or account input is accepted. Requires an active corporation Account and active direct membership. All members join Default with General; Account Owners also join Owners with Owner and Administrator with Administrator (image read/upload/delete and advertisement create). All activations prepare the Administrator group but do not add general members to it. Duplicate enrollment returns 409 without restoring status or permissions. Does not register an advertiser, review documents, register cards or authorize ad publication.
+      description: Explicitly enable Advertisement for the original authenticated identity and current effective Account. No identity or account input is accepted. Requires an active corporation Account and active direct membership. All members join Default with General; Account Owners also join Owners with Owner and Administrator with Administrator (image read/upload/delete and advertisement create/read). All activations prepare the Administrator group but do not add general members to it. Duplicate enrollment returns 409 without restoring status or permissions. Does not register an advertiser, review documents, register cards or authorize ad publication.
       parameters: []
       responses:
         '201':
@@ -67,6 +67,98 @@ paths:
       security:
         - SessionCookieAuth: []
   /advertisements:
+    get:
+      operationId: AdvertisementOperations_listAdvertisements
+      description: List only the selected corporation's advertisements, including unpublished, active and stopped, in advertisementIdentifier descending order. Requires active direct membership of the server-resolved Account, active Advertisement Principal and fresh advertisement_read permission (initially Administrator only). Uses the common advertisement_read Action on advertisement resources for list/detail authorization. An unenrolled Advertisement Principal returns 404 at context resolution. Account/Principal input cannot change the selection. Returns an empty advertisements array and null nextCursor when empty. Missing read permission returns 403. Amounts are USD cents; imageUrl uses the existing corporation-scoped preview API. No destination URL, review history or delivery statistics are returned.
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          description: Omit for the first page, otherwise use the preceding nextCursor.
+          schema:
+            type: string
+            nullable: true
+            maxLength: 2048
+          explode: false
+        - name: perPage
+          in: query
+          required: false
+          description: Maximum number of advertisements to return; defaults to 10.
+          schema:
+            type: integer
+            format: int32
+            nullable: true
+            minimum: 1
+            maximum: 100
+          explode: false
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  advertisements:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AdvertisementSummary'
+                  nextCursor:
+                    type: string
+                    nullable: true
+                required:
+                  - advertisements
+                  - nextCursor
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '403':
+          description: Access is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '422':
+          description: Client error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '429':
+          description: Client error
+          headers:
+            Retry-After:
+              required: true
+              schema:
+                type: integer
+                format: int32
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '503':
+          description: Service unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+      security:
+        - SessionCookieAuth: []
     post:
       operationId: AdvertisementOperations_createAdvertisement
       description: Create an unpublished advertisement, not a request or delivery. Requires active direct membership of the selected corporation Account, active Advertisement Principal and fresh advertisement_create permission (initially Administrator only). Account and actor are resolved by the server. Wiki must exist; image must belong to that corporation. Missing or foreign image and missing Wiki return 404; permission failure returns 403; invalid URL, USD-cent amounts or period return 422. Stop/resume cannot activate an unpublished advertisement. Existing approved advertisements retain their active/stopped behavior. Editing, submission and initial publication are out of scope.
@@ -719,6 +811,51 @@ paths:
         - SessionCookieAuth: []
 components:
   schemas:
+    AdvertisementSummary:
+      type: object
+      required:
+        - advertisementIdentifier
+        - wikiIdentifier
+        - imageIdentifier
+        - imageUrl
+        - cpc
+        - budget
+        - startsAt
+        - endsAt
+        - status
+      properties:
+        advertisementIdentifier:
+          $ref: '#/components/schemas/KPool.Common.Uuid'
+        wikiIdentifier:
+          $ref: '#/components/schemas/KPool.Common.Uuid'
+        imageIdentifier:
+          $ref: '#/components/schemas/KPool.Common.Uuid'
+        imageUrl:
+          type: string
+          description: Relative URL of the existing corporation-scoped authenticated image preview API; requires image_read permission separately.
+        cpc:
+          type: integer
+          format: int64
+          minimum: 20
+          description: Cost per click in USD cents.
+        budget:
+          type: integer
+          format: int64
+          minimum: 20
+          description: Budget for the contract period in USD cents.
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+          description: Exclusive end of the contract period.
+        status:
+          type: string
+          enum:
+            - unpublished
+            - active
+            - stopped
     CreateAdvertisementRequest:
       type: object
       required:
@@ -913,6 +1050,7 @@ components:
               - image_upload
               - image_delete
               - advertisement_create
+              - advertisement_read
         resourceTypes:
           type: array
           items:
