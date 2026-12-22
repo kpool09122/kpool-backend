@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 return [
+    'advertisement_not_found' => 'The advertisement was not found.',
+    'invalid_advertisement_identifier' => 'The advertisement identifier is invalid.',
     'invalid_advertisement_list_query' => 'Invalid advertisement list query.',
     'advertisement_wiki_not_found' => 'The target Wiki was not found.',
     'invalid_advertisement' => 'The advertisement input is invalid.',

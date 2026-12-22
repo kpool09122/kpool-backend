@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 return [
+    'advertisement_not_found' => '광고를 찾을 수 없습니다.',
+    'invalid_advertisement_identifier' => '광고 식별자가 올바르지 않습니다.',
     'invalid_advertisement_list_query' => '광고 목록 조회 조건이 올바르지 않습니다.',
     'advertisement_wiki_not_found' => '광고를 게재할 Wiki를 찾을 수 없습니다.',
     'invalid_advertisement' => '광고 입력 내용이 올바르지 않습니다.',
