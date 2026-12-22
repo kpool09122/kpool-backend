@@ -237,6 +237,73 @@ paths:
               $ref: '#/components/schemas/CreateAdvertisementRequest'
       security:
         - SessionCookieAuth: []
+  /advertisements/{advertisementIdentifier}:
+    get:
+      operationId: AdvertisementOperations_getAdvertisement
+      description: Return saved settings of an advertisement in the server-resolved corporation Account, including unpublished, active and stopped advertisements. Requires active direct Account membership, active Advertisement Principal and fresh advertisement_read permission, shared with listing (initially Administrator only). No Account or Principal input is accepted. Insufficient permission returns 403 before looking up the advertisement; absent or foreign advertisements return 404. An unenrolled Principal returns 404 at context resolution. Wiki identification is wikiIdentifier; amounts are USD cents. imageUrl refers to the existing corporation-scoped image API and requires image_read separately. Does not include review history or delivery statistics.
+      parameters:
+        - name: advertisementIdentifier
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/KPool.Common.Uuid'
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdvertisementDetail'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '403':
+          description: Access is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '422':
+          description: Client error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '429':
+          description: Client error
+          headers:
+            Retry-After:
+              required: true
+              schema:
+                type: integer
+                format: int32
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '503':
+          description: Service unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+      security:
+        - SessionCookieAuth: []
   /images:
     post:
       operationId: ImageOperations_uploadImage
@@ -811,6 +878,20 @@ paths:
         - SessionCookieAuth: []
 components:
   schemas:
+    AdvertisementDetail:
+      type: object
+      required:
+        - destinationUrl
+        - autoRenew
+      properties:
+        destinationUrl:
+          type: string
+          format: uri
+          description: Stored HTTP(S) destination URL; this read does not fetch the URL.
+        autoRenew:
+          type: boolean
+      allOf:
+        - $ref: '#/components/schemas/AdvertisementSummary'
     AdvertisementSummary:
       type: object
       required:

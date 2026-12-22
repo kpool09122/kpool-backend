@@ -240,6 +240,15 @@ model AdvertisementSummary {
   endsAt: utcDateTime;
   status: "unpublished" | "active" | "stopped";
 }
+model AdvertisementDetail extends AdvertisementSummary {
+  @doc("Stored HTTP(S) destination URL; this read does not fetch the URL.")
+  @format("uri") destinationUrl: string;
+  autoRenew: boolean;
+}
+model GetAdvertisementResponse {
+  @statusCode statusCode: 200;
+  @body body: AdvertisementDetail;
+}
 model ListAdvertisementsResponse {
   @statusCode statusCode: 200;
   @body body: {
@@ -248,6 +257,12 @@ model ListAdvertisementsResponse {
   };
 }
 interface AdvertisementOperations {
+  @route("/advertisements/{advertisementIdentifier}")
+  @useAuth(SessionCookieAuth)
+  @get
+  @doc("Return saved settings of an advertisement in the server-resolved corporation Account, including unpublished, active and stopped advertisements. Requires active direct Account membership, active Advertisement Principal and fresh advertisement_read permission, shared with listing (initially Administrator only). No Account or Principal input is accepted. Insufficient permission returns 403 before looking up the advertisement; absent or foreign advertisements return 404. An unenrolled Principal returns 404 at context resolution. Wiki identification is wikiIdentifier; amounts are USD cents. imageUrl refers to the existing corporation-scoped image API and requires image_read separately. Does not include review history or delivery statistics.")
+  getAdvertisement(@path advertisementIdentifier: Uuid): GetAdvertisementResponse | UnauthorizedProblemResponse | ForbiddenProblemResponse | NotFoundProblemResponse | UnprocessableEntityProblemResponse | TooManyRequestsProblemResponse | InternalServerErrorProblemResponse | ServiceUnavailableProblemResponse;
+
   @route("/advertisements")
   @useAuth(SessionCookieAuth)
   @get

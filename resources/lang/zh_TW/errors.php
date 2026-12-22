@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 return [
+    'advertisement_not_found' => '找不到指定的廣告。',
+    'invalid_advertisement_identifier' => '廣告識別碼無效。',
     'invalid_advertisement_list_query' => '廣告列表查詢條件無效。',
     'advertisement_wiki_not_found' => '找不到刊登目標Wiki。',
     'invalid_advertisement' => '廣告輸入內容無效。',

@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 return [
+    'advertisement_not_found' => 'No se encontró el anuncio.',
+    'invalid_advertisement_identifier' => 'El identificador del anuncio no es válido.',
     'invalid_advertisement_list_query' => 'La consulta de la lista de anuncios no es válida.',
     'advertisement_wiki_not_found' => 'No se encontró el Wiki de destino.',
     'invalid_advertisement' => 'Los datos del anuncio no son válidos.',
