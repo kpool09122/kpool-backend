@@ -18,6 +18,17 @@ use Tests\TestCase;
 #[Group('useDb')]
 class ImageRepositoryTest extends TestCase
 {
+    public function testDeleteUnreferencedImage(): void
+    {
+        $fixture = Fixture::create();
+        $image = $fixture->image();
+        $repository = $this->app()->make(ImageRepositoryInterface::class);
+        $repository->save($image);
+        $repository->delete($image);
+        self::assertNull($repository->findById($image->imageIdentifier()));
+        self::assertSame([], $repository->findByAccount($fixture->account));
+    }
+
     public function testSaveRoundTripAndUpdate(): void
     {
         $fixture = Fixture::create();

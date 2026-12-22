@@ -88,6 +88,23 @@ readonly class ImageStorageService implements ImageStorageServiceInterface
 
     public function delete(ImagePath $path): void
     {
+        if (DB::transactionLevel() === 0) {
+            $this->deleteFile($path);
+
+            return;
+        }
+
+        DB::afterCommit(function () use ($path): void {
+            try {
+                $this->deleteFile($path);
+            } catch (Throwable $exception) {
+                report($exception);
+            }
+        });
+    }
+
+    private function deleteFile(ImagePath $path): void
+    {
         if (! Storage::disk('advertisement-images')->delete((string) $path)) {
             throw UnableToDeleteFile::atLocation((string) $path);
         }
@@ -96,7 +113,7 @@ readonly class ImageStorageService implements ImageStorageServiceInterface
     private function discardUpload(ImagePath $path): void
     {
         try {
-            $this->delete($path);
+            $this->deleteFile($path);
         } catch (Throwable $exception) {
             $this->logger->warning('Failed to delete advertisement image.', [
                 'imagePath' => (string) $path,

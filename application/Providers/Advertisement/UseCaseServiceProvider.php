@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Application\Providers\Advertisement;
 
 use Illuminate\Support\ServiceProvider;
+use Source\Advertisement\Image\Application\UseCase\Command\DeleteImage\DeleteImage;
+use Source\Advertisement\Image\Application\UseCase\Command\DeleteImage\DeleteImageInterface;
 use Source\Advertisement\Image\Application\UseCase\Command\UploadImage\UploadImage;
 use Source\Advertisement\Image\Application\UseCase\Command\UploadImage\UploadImageInterface;
 use Source\Advertisement\Image\Application\UseCase\Query\GetImage\GetImageInterface;
@@ -26,6 +28,7 @@ class UseCaseServiceProvider extends ServiceProvider
 {
     public function boot(): void
     {
+        $this->app->singleton(DeleteImageInterface::class, DeleteImage::class);
         $this->app->singleton(UploadImageInterface::class, UploadImage::class);
         $this->app->singleton(ListImagesInterface::class, ListImages::class);
         $this->app->singleton(GetImageInterface::class, GetImage::class);

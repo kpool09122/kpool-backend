@@ -24,7 +24,7 @@ model PrincipalConditionClause {
 
 model PrincipalPolicyStatement {
   effect: "allow" | "deny";
-  actions: ("principal_group_read" | "principal_group_manage" | "image_read" | "image_upload")[];
+  actions: ("principal_group_read" | "principal_group_manage" | "image_read" | "image_upload" | "image_delete")[];
   resourceTypes: ("principal_group" | "image")[];
   condition: { clauses: PrincipalConditionClause[] } | null;
 }
@@ -55,7 +55,7 @@ interface ActivationOperations {
   @route("/activation")
   @useAuth(SessionCookieAuth)
   @post
-  @doc("Explicitly enable Advertisement for the original authenticated identity and current effective Account. No identity or account input is accepted. Requires an active corporation Account and active direct membership. All members join Default with General; Account Owners also join Owners with Owner and Administrator with Administrator (image read/upload). All activations prepare the Administrator group but do not add general members to it. Duplicate enrollment returns 409 without restoring status or permissions. Does not register an advertiser, review documents, register cards or authorize ad publication.")
+  @doc("Explicitly enable Advertisement for the original authenticated identity and current effective Account. No identity or account input is accepted. Requires an active corporation Account and active direct membership. All members join Default with General; Account Owners also join Owners with Owner and Administrator with Administrator (image read/upload/delete). All activations prepare the Administrator group but do not add general members to it. Duplicate enrollment returns 409 without restoring status or permissions. Does not register an advertiser, review documents, register cards or authorize ad publication.")
   activateAdvertisement(): ActivateAdvertisementResponse | UnauthorizedProblemResponse | ForbiddenProblemResponse | ConflictProblemResponse | CsrfTokenMismatchProblemResponse | TooManyRequestsProblemResponse | InternalServerErrorProblemResponse | ServiceUnavailableProblemResponse;
 }
 
@@ -171,7 +171,17 @@ model GetImageResponse {
   @header cacheControl: "private, no-store";
   @body body: bytes;
 }
+model DeleteImageResponse {
+  @statusCode statusCode: 204;
+}
+
 interface ImageOperations {
+  @route("/images/{imageIdentifier}")
+  @useAuth(SessionCookieAuth)
+  @delete
+  @doc("Delete an image in the effective corporation Account. Requires active direct membership, active Advertisement Principal and fresh image_delete permission (initially Administrator only, not Owners/Default alone). Foreign or absent images return 404; insufficient permission returns 403. After DB commit the image is unavailable from listing and preview. WebP deletion is attempted after commit; storage failure is reported and the API still returns 204.")
+  deleteImage(@path imageIdentifier: Uuid): DeleteImageResponse | UnauthorizedProblemResponse | ForbiddenProblemResponse | NotFoundProblemResponse | UnprocessableEntityProblemResponse | CsrfTokenMismatchProblemResponse | TooManyRequestsProblemResponse | InternalServerErrorProblemResponse | ServiceUnavailableProblemResponse;
+
   @route("/images")
   @useAuth(SessionCookieAuth)
   @post

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Advertisement\Image\Infrastructure\Service;
 
+use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -20,11 +21,52 @@ use Ramsey\Uuid\UuidInterface;
 use RuntimeException;
 use Source\Advertisement\Image\Infrastructure\Service\ImageStorageService;
 use Source\Shared\Application\Exception\InvalidBase64ImageException;
+use Source\Shared\Domain\ValueObject\ImagePath;
 use Tests\Helper\AdvertisementImageTestData;
 use Tests\TestCase;
 
 class ImageStorageServiceTest extends TestCase
 {
+    #[Group('useDb')]
+    public function testFileDeletionWaitsForOutermostCommitAndSkipsRolledBackWork(): void
+    {
+        $disk = Storage::fake('advertisement-images');
+        $imageStorageService = new ImageStorageService(new NullLogger());
+        $committed = new ImagePath('images/committed.webp');
+        $rolledBack = new ImagePath('images/rolled-back.webp');
+        $disk->put((string) $committed, 'webp');
+        $disk->put((string) $rolledBack, 'webp');
+
+        DB::transaction(fn () => $imageStorageService->delete($committed));
+        $disk->assertExists((string) $committed);
+
+        DB::beginTransaction();
+        $imageStorageService->delete($rolledBack);
+        DB::rollBack();
+
+        DB::commit();
+        DB::beginTransaction();
+        $disk->assertMissing((string) $committed);
+        $disk->assertExists((string) $rolledBack);
+    }
+
+    #[Group('useDb')]
+    public function testFileDeletionFailureIsReportedAfterCommit(): void
+    {
+        $path = new ImagePath('images/failed.webp');
+        $failure = new RuntimeException('Storage unavailable');
+        $disk = Mockery::mock(Filesystem::class);
+        $disk->shouldReceive('delete')->once()->with((string) $path)->andThrow($failure);
+        Storage::shouldReceive('disk')->once()->with('advertisement-images')->andReturn($disk);
+        $handler = $this->createMock(ExceptionHandler::class);
+        $handler->expects(self::once())->method('report')->with($failure);
+        $this->app()->instance(ExceptionHandler::class, $handler);
+
+        (new ImageStorageService(new NullLogger()))->delete($path);
+        DB::commit();
+        DB::beginTransaction();
+    }
+
     #[Group('useDb')]
     public function testOuterRollbackRemovesNestedUploadAndKeepsPreviouslyCommittedImage(): void
     {
