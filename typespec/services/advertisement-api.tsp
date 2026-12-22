@@ -24,8 +24,8 @@ model PrincipalConditionClause {
 
 model PrincipalPolicyStatement {
   effect: "allow" | "deny";
-  actions: ("principal_group_read" | "principal_group_manage" | "image_read" | "image_upload" | "image_delete")[];
-  resourceTypes: ("principal_group" | "image")[];
+  actions: ("principal_group_read" | "principal_group_manage" | "image_read" | "image_upload" | "image_delete" | "advertisement_create")[];
+  resourceTypes: ("principal_group" | "image" | "advertisement")[];
   condition: { clauses: PrincipalConditionClause[] } | null;
 }
 
@@ -55,7 +55,7 @@ interface ActivationOperations {
   @route("/activation")
   @useAuth(SessionCookieAuth)
   @post
-  @doc("Explicitly enable Advertisement for the original authenticated identity and current effective Account. No identity or account input is accepted. Requires an active corporation Account and active direct membership. All members join Default with General; Account Owners also join Owners with Owner and Administrator with Administrator (image read/upload/delete). All activations prepare the Administrator group but do not add general members to it. Duplicate enrollment returns 409 without restoring status or permissions. Does not register an advertiser, review documents, register cards or authorize ad publication.")
+  @doc("Explicitly enable Advertisement for the original authenticated identity and current effective Account. No identity or account input is accepted. Requires an active corporation Account and active direct membership. All members join Default with General; Account Owners also join Owners with Owner and Administrator with Administrator (image read/upload/delete and advertisement create). All activations prepare the Administrator group but do not add general members to it. Duplicate enrollment returns 409 without restoring status or permissions. Does not register an advertiser, review documents, register cards or authorize ad publication.")
   activateAdvertisement(): ActivateAdvertisementResponse | UnauthorizedProblemResponse | ForbiddenProblemResponse | ConflictProblemResponse | CsrfTokenMismatchProblemResponse | TooManyRequestsProblemResponse | InternalServerErrorProblemResponse | ServiceUnavailableProblemResponse;
 }
 
@@ -204,4 +204,31 @@ interface ImageOperations {
   @get
   @doc("Return private WebP bytes only after fresh image_read authorization in the effective Account. Foreign or missing image identifiers return 404. No public URL, signed URL or cached shared response is issued.")
   getImage(@path imageIdentifier: Uuid): GetImageResponse | UnauthorizedProblemResponse | ForbiddenProblemResponse | NotFoundProblemResponse | UnprocessableEntityProblemResponse | TooManyRequestsProblemResponse | InternalServerErrorProblemResponse | ServiceUnavailableProblemResponse;
+}
+
+model CreateAdvertisementRequest {
+  wikiIdentifier: Uuid;
+  imageIdentifier: Uuid;
+  @doc("HTTP(S) destination URL without user information. Stored only; never fetched by this operation.")
+  @format("uri") destinationUrl: string;
+  @doc("Cost per click in USD cents.")
+  @minValue(20) @maxValue(9223372036854775807) cpc: int64;
+  @doc("Budget for this contract period in USD cents; must be at least CPC.")
+  @minValue(20) @maxValue(9223372036854775807) budget: int64;
+  @doc("RFC 3339 timestamp to seconds, with Z or a numeric offset. Calendar-month validation uses UTC after normalization.")
+  startsAt: utcDateTime;
+  @doc("Exclusive end, strictly after startsAt and at most one calendar month later in UTC, clamped to the last day of the next month. Fractional seconds are not accepted.")
+  endsAt: utcDateTime;
+  autoRenew: boolean;
+}
+model CreateAdvertisementResponse {
+  @statusCode statusCode: 201;
+  @body body: { advertisementIdentifier: Uuid; };
+}
+interface AdvertisementOperations {
+  @route("/advertisements")
+  @useAuth(SessionCookieAuth)
+  @post
+  @doc("Create an unpublished advertisement, not a request or delivery. Requires active direct membership of the selected corporation Account, active Advertisement Principal and fresh advertisement_create permission (initially Administrator only). Account and actor are resolved by the server. Wiki must exist; image must belong to that corporation. Missing or foreign image and missing Wiki return 404; permission failure returns 403; invalid URL, USD-cent amounts or period return 422. Stop/resume cannot activate an unpublished advertisement. Existing approved advertisements retain their active/stopped behavior. Editing, submission and initial publication are out of scope.")
+  createAdvertisement(@body body: CreateAdvertisementRequest): CreateAdvertisementResponse | UnauthorizedProblemResponse | ForbiddenProblemResponse | NotFoundProblemResponse | UnprocessableEntityProblemResponse | CsrfTokenMismatchProblemResponse | TooManyRequestsProblemResponse | InternalServerErrorProblemResponse | ServiceUnavailableProblemResponse;
 }

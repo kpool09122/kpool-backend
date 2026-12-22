@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace Application\Providers\Advertisement;
 
 use Illuminate\Support\ServiceProvider;
+use Source\Advertisement\Advertisement\Application\Service\WikiExistenceServiceInterface;
 use Source\Advertisement\Advertisement\Domain\Factory\AdvertisementFactoryInterface;
 use Source\Advertisement\Advertisement\Domain\Repository\AdvertisementRepositoryInterface;
 use Source\Advertisement\Advertisement\Infrastructure\Factory\AdvertisementFactory;
 use Source\Advertisement\Advertisement\Infrastructure\Repository\AdvertisementRepository;
+use Source\Advertisement\Advertisement\Infrastructure\Service\WikiExistenceService;
 use Source\Advertisement\AdvertisementRequest\Domain\Factory\AdvertisementRequestFactoryInterface;
 use Source\Advertisement\AdvertisementRequest\Domain\Repository\AdvertisementRequestRepositoryInterface;
 use Source\Advertisement\AdvertisementRequest\Infrastructure\Factory\AdvertisementRequestFactory;
@@ -44,6 +46,7 @@ class DomainServiceProvider extends ServiceProvider
 {
     public function boot(): void
     {
+        $this->app->singleton(WikiExistenceServiceInterface::class, WikiExistenceService::class);
         $this->app->singleton(ImageStorageServiceInterface::class, ImageStorageService::class);
         $this->app->singleton(AdvertisementRequestRepositoryInterface::class, AdvertisementRequestRepository::class);
         $this->app->singleton(AdvertisementRepositoryInterface::class, AdvertisementRepository::class);

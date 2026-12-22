@@ -7,7 +7,7 @@ paths:
   /activation:
     post:
       operationId: ActivationOperations_activateAdvertisement
-      description: Explicitly enable Advertisement for the original authenticated identity and current effective Account. No identity or account input is accepted. Requires an active corporation Account and active direct membership. All members join Default with General; Account Owners also join Owners with Owner and Administrator with Administrator (image read/upload/delete). All activations prepare the Administrator group but do not add general members to it. Duplicate enrollment returns 409 without restoring status or permissions. Does not register an advertiser, review documents, register cards or authorize ad publication.
+      description: Explicitly enable Advertisement for the original authenticated identity and current effective Account. No identity or account input is accepted. Requires an active corporation Account and active direct membership. All members join Default with General; Account Owners also join Owners with Owner and Administrator with Administrator (image read/upload/delete and advertisement create). All activations prepare the Administrator group but do not add general members to it. Duplicate enrollment returns 409 without restoring status or permissions. Does not register an advertiser, review documents, register cards or authorize ad publication.
       parameters: []
       responses:
         '201':
@@ -64,6 +64,85 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+      security:
+        - SessionCookieAuth: []
+  /advertisements:
+    post:
+      operationId: AdvertisementOperations_createAdvertisement
+      description: Create an unpublished advertisement, not a request or delivery. Requires active direct membership of the selected corporation Account, active Advertisement Principal and fresh advertisement_create permission (initially Administrator only). Account and actor are resolved by the server. Wiki must exist; image must belong to that corporation. Missing or foreign image and missing Wiki return 404; permission failure returns 403; invalid URL, USD-cent amounts or period return 422. Stop/resume cannot activate an unpublished advertisement. Existing approved advertisements retain their active/stopped behavior. Editing, submission and initial publication are out of scope.
+      parameters: []
+      responses:
+        '201':
+          description: The request has succeeded and a new resource has been created as a result.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  advertisementIdentifier:
+                    $ref: '#/components/schemas/KPool.Common.Uuid'
+                required:
+                  - advertisementIdentifier
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '403':
+          description: Access is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '419':
+          description: Client error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '422':
+          description: Client error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '429':
+          description: Client error
+          headers:
+            Retry-After:
+              required: true
+              schema:
+                type: integer
+                format: int32
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '503':
+          description: Service unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAdvertisementRequest'
       security:
         - SessionCookieAuth: []
   /images:
@@ -640,6 +719,46 @@ paths:
         - SessionCookieAuth: []
 components:
   schemas:
+    CreateAdvertisementRequest:
+      type: object
+      required:
+        - wikiIdentifier
+        - imageIdentifier
+        - destinationUrl
+        - cpc
+        - budget
+        - startsAt
+        - endsAt
+        - autoRenew
+      properties:
+        wikiIdentifier:
+          $ref: '#/components/schemas/KPool.Common.Uuid'
+        imageIdentifier:
+          $ref: '#/components/schemas/KPool.Common.Uuid'
+        destinationUrl:
+          type: string
+          format: uri
+          description: HTTP(S) destination URL without user information. Stored only; never fetched by this operation.
+        cpc:
+          type: integer
+          format: int64
+          minimum: 20
+          description: Cost per click in USD cents.
+        budget:
+          type: integer
+          format: int64
+          minimum: 20
+          description: Budget for this contract period in USD cents; must be at least CPC.
+        startsAt:
+          type: string
+          format: date-time
+          description: RFC 3339 timestamp to seconds, with Z or a numeric offset. Calendar-month validation uses UTC after normalization.
+        endsAt:
+          type: string
+          format: date-time
+          description: Exclusive end, strictly after startsAt and at most one calendar month later in UTC, clamped to the last day of the next month. Fractional seconds are not accepted.
+        autoRenew:
+          type: boolean
     KPool.Common.PrincipalStatusConflictProblem:
       type: object
       required:
@@ -793,6 +912,7 @@ components:
               - image_read
               - image_upload
               - image_delete
+              - advertisement_create
         resourceTypes:
           type: array
           items:
@@ -800,6 +920,7 @@ components:
             enum:
               - principal_group
               - image
+              - advertisement
         condition:
           type: object
           properties:

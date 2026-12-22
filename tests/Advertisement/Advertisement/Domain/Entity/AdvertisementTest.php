@@ -19,6 +19,19 @@ use Tests\Advertisement\Support\AdvertisementFixture as Fixture;
 
 class AdvertisementTest extends TestCase
 {
+    public function testUnpublishedCannotBeActivatedByStopOrResume(): void
+    {
+        $advertisement = $this->advertisement(AdvertisementStatus::UNPUBLISHED);
+        foreach (['stop', 'resume'] as $operation) {
+            try {
+                $advertisement->$operation();
+                self::fail('Unpublished advertisements cannot use delivery controls.');
+            } catch (DomainException) {
+                self::assertSame(AdvertisementStatus::UNPUBLISHED, $advertisement->status());
+            }
+        }
+    }
+
     public function testStopAndResumeDoNotChangeApprovedContractOrCreative(): void
     {
         $advertisement = $this->advertisement(AdvertisementStatus::ACTIVE);

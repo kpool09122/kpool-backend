@@ -56,13 +56,23 @@ class Advertisement
         return $this->status;
     }
 
+    /** @throws DomainException */
     public function stop(): void
     {
+        if ($this->status === AdvertisementStatus::UNPUBLISHED) {
+            throw new DomainException('Unpublished advertisements cannot use delivery controls.');
+        }
+
         $this->status = AdvertisementStatus::STOPPED;
     }
 
+    /** @throws DomainException */
     public function resume(): void
     {
+        if ($this->status === AdvertisementStatus::UNPUBLISHED) {
+            throw new DomainException('Unpublished advertisements cannot use delivery controls.');
+        }
+
         $this->status = AdvertisementStatus::ACTIVE;
     }
 
