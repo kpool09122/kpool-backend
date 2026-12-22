@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 return [
+    'advertisement_wiki_not_found' => 'No se encontró el Wiki de destino.',
+    'invalid_advertisement' => 'Los datos del anuncio no son válidos.',
     'advertisement_image_not_found' => 'No se encontró la imagen publicitaria.',
     'invalid_advertisement_image_identifier' => 'El identificador de imagen no es válido.',
     'invalid_advertisement_image_list_query' => 'Los parámetros de la lista de imágenes publicitarias no son válidos.',

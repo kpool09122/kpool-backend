@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Shared\Domain\ValueObject;
 
-use DomainException;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
+use Source\Shared\Domain\Exception\MoneyCurrencyMismatchException;
+use Source\Shared\Domain\Exception\NegativeMoneyResultException;
 use Source\Shared\Domain\ValueObject\Currency;
 use Source\Shared\Domain\ValueObject\Money;
 
@@ -80,7 +81,7 @@ class MoneyTest extends TestCase
         $sameCurrency = Currency::JPY;
         $otherMoney = new Money($otherAmount, $sameCurrency);
 
-        $this->expectException(DomainException::class);
+        $this->expectException(MoneyCurrencyMismatchException::class);
         $money->add($otherMoney);
     }
 
@@ -118,7 +119,7 @@ class MoneyTest extends TestCase
         $sameCurrency = Currency::JPY;
         $otherMoney = new Money($otherAmount, $sameCurrency);
 
-        $this->expectException(DomainException::class);
+        $this->expectException(MoneyCurrencyMismatchException::class);
         $money->subtract($otherMoney);
     }
 
@@ -137,7 +138,7 @@ class MoneyTest extends TestCase
         $sameCurrency = Currency::KRW;
         $otherMoney = new Money($otherAmount, $sameCurrency);
 
-        $this->expectException(DomainException::class);
+        $this->expectException(NegativeMoneyResultException::class);
         $money->subtract($otherMoney);
     }
 }

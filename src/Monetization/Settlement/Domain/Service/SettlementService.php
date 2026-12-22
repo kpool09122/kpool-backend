@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Source\Monetization\Settlement\Domain\Service;
 
 use DateTimeImmutable;
-use DomainException;
 use Source\Monetization\Settlement\Domain\Entity\SettlementSchedule;
+use Source\Monetization\Settlement\Domain\Exception\NoPaidAmountsToSettleException;
+use Source\Monetization\Settlement\Domain\Exception\SettlementCurrencyMismatchException;
+use Source\Monetization\Settlement\Domain\Exception\SettlementScheduleNotDueException;
 use Source\Monetization\Settlement\Domain\Factory\SettlementBatchFactoryInterface;
 use Source\Monetization\Settlement\Domain\Factory\TransferFactoryInterface;
 use Source\Monetization\Shared\ValueObject\Percentage;
@@ -41,14 +43,14 @@ readonly class SettlementService implements SettlementServiceInterface
         DateTimeImmutable $currentDate
     ): SettlementResult {
         if ($paidAmounts === []) {
-            throw new DomainException('No paid amounts to settle.');
+            throw new NoPaidAmountsToSettleException();
         }
 
         $currency = $paidAmounts[0]->currency();
         $gross = $this->sumGross($currency, $paidAmounts);
 
         if (! $schedule->isDue($currentDate, $gross)) {
-            throw new DomainException('Settlement schedule not due.');
+            throw new SettlementScheduleNotDueException();
         }
 
         $monetizationAccountIdentifier = $schedule->monetizationAccountIdentifier();
@@ -81,7 +83,7 @@ readonly class SettlementService implements SettlementServiceInterface
         $gross = new Money(0, $currency);
         foreach ($paidAmounts as $amount) {
             if (! $amount->isSameCurrency($gross)) {
-                throw new DomainException('Paid amount currency mismatch.');
+                throw new SettlementCurrencyMismatchException('Paid amount currency mismatch.');
             }
             $gross = $gross->add($amount);
         }

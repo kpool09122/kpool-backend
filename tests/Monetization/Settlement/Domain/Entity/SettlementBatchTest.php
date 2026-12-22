@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace Tests\Monetization\Settlement\Domain\Entity;
 
 use DateTimeImmutable;
-use DomainException;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
 use Source\Monetization\Account\Domain\ValueObject\MonetizationAccountIdentifier;
 use Source\Monetization\Settlement\Domain\Entity\SettlementBatch;
+use Source\Monetization\Settlement\Domain\Exception\InvalidSettlementBatchStatusException;
+use Source\Monetization\Settlement\Domain\Exception\InvalidSettlementPeriodException;
+use Source\Monetization\Settlement\Domain\Exception\SettlementCurrencyMismatchException;
+use Source\Monetization\Settlement\Domain\Exception\SettlementFeeExceedsGrossAmountException;
 use Source\Monetization\Settlement\Domain\ValueObject\SettlementBatchIdentifier;
 use Source\Monetization\Settlement\Domain\ValueObject\SettlementStatus;
 use Source\Shared\Domain\ValueObject\Currency;
@@ -170,7 +173,7 @@ class SettlementBatchTest extends TestCase
      */
     public function testWhenStartPeriodLaterThanEndPeriod(): void
     {
-        $this->expectException(DomainException::class);
+        $this->expectException(InvalidSettlementPeriodException::class);
         $start = new DateTimeImmutable('now');
         $end = new DateTimeImmutable('-1 day');
         $this->createBatch([
@@ -240,7 +243,7 @@ class SettlementBatchTest extends TestCase
             'status' => SettlementStatus::PROCESSING,
             'processedAt' => new DateTimeImmutable('2024-01-16'),
         ]);
-        $this->expectException(DomainException::class);
+        $this->expectException(InvalidSettlementBatchStatusException::class);
         $batch->markProcessing(new DateTimeImmutable('2024-01-16'));
     }
 
@@ -259,7 +262,7 @@ class SettlementBatchTest extends TestCase
             'end' => new DateTimeImmutable('2024-01-15'),
             'status' => SettlementStatus::PENDING,
         ]);
-        $this->expectException(DomainException::class);
+        $this->expectException(InvalidSettlementBatchStatusException::class);
         $batch->markPaid(new DateTimeImmutable('2024-01-17'));
     }
 
@@ -301,7 +304,7 @@ class SettlementBatchTest extends TestCase
             'grossAmount' => new Money(100, Currency::JPY),
         ]);
 
-        $this->expectException(DomainException::class);
+        $this->expectException(InvalidSettlementBatchStatusException::class);
 
         $batch->fail('Payment already complete', new DateTimeImmutable('2024-01-18'));
     }
@@ -338,7 +341,7 @@ class SettlementBatchTest extends TestCase
             new DateTimeImmutable('2024-01-15')
         );
 
-        $this->expectException(DomainException::class);
+        $this->expectException(SettlementCurrencyMismatchException::class);
 
         $batch->recordRevenue(new Money(1000, Currency::USD));
     }
@@ -359,7 +362,7 @@ class SettlementBatchTest extends TestCase
         );
         $batch->recordRevenue(new Money(1000, Currency::JPY));
 
-        $this->expectException(DomainException::class);
+        $this->expectException(SettlementFeeExceedsGrossAmountException::class);
 
         $batch->applyFee(new Money(2000, Currency::JPY));
     }

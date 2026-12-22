@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace Source\Account\Delegation\Infrastructure\Factory;
 
 use DateTimeImmutable;
-use DomainException;
 use Ramsey\Uuid\Uuid;
 use Source\Account\Affiliation\Domain\Entity\Affiliation;
 use Source\Account\Delegation\Domain\Entity\Delegation;
+use Source\Account\Delegation\Domain\Exception\DelegationRequesterNotAffiliatedException;
 use Source\Account\Delegation\Domain\Factory\DelegationFactoryInterface;
 use Source\Account\Delegation\Domain\ValueObject\DelegationDirection;
 use Source\Account\Delegation\Domain\ValueObject\DelegationStatus;
@@ -24,7 +24,7 @@ readonly class DelegationFactory implements DelegationFactoryInterface
         $talent = (string) $affiliation->talentAccountIdentifier();
 
         if ($requestedBy !== $agency && $requestedBy !== $talent) {
-            throw new DomainException('The requesting account is not part of the affiliation.');
+            throw new DelegationRequesterNotAffiliatedException();
         }
 
         return new Delegation(

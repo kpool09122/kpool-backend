@@ -61,6 +61,19 @@ class AdvertisementRepositoryTest extends TestCase
         self::assertEquals($advertisement, $repository->findById($advertisement->advertisementIdentifier()));
     }
 
+    public function testUnpublishedRoundTripDoesNotCreateARequest(): void
+    {
+        $fixture = Fixture::create();
+        $image = $fixture->image();
+        $this->app()->make(ImageRepositoryInterface::class)->save($image);
+        $advertisement = new Advertisement(new AdvertisementIdentifier(StrTestHelper::generateUuid()), $fixture->account, $fixture->wiki, Fixture::creative($image), Fixture::terms(20, 20, false), AdvertisementStatus::UNPUBLISHED);
+        $repository = $this->app()->make(AdvertisementRepositoryInterface::class);
+        $repository->save($advertisement);
+        self::assertEquals($advertisement, $repository->findById($advertisement->advertisementIdentifier()));
+        $this->assertDatabaseHas('advertisements', ['id' => (string) $advertisement->advertisementIdentifier(), 'status' => 'unpublished', 'auto_renew' => false]);
+        $this->assertDatabaseCount('advertisement_requests', 0);
+    }
+
     public function testSaveRoundTripStopAndResume(): void
     {
         $fixture = Fixture::create();

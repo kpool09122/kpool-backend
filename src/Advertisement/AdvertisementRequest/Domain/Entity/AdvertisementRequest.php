@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace Source\Advertisement\AdvertisementRequest\Domain\Entity;
 
 use DateTimeImmutable;
-use DomainException;
 use InvalidArgumentException;
 use Source\Advertisement\Advertisement\Domain\ValueObject\AdvertisementIdentifier;
 use Source\Advertisement\Advertisement\Domain\ValueObject\AdvertisementTerms;
 use Source\Advertisement\Advertisement\Domain\ValueObject\Creative;
+use Source\Advertisement\AdvertisementRequest\Domain\Exception\AdvertisementRequestNotPendingException;
 use Source\Advertisement\AdvertisementRequest\Domain\ValueObject\AdvertisementRequestIdentifier;
 use Source\Advertisement\AdvertisementRequest\Domain\ValueObject\AdvertisementRequestStatus;
 use Source\Advertisement\AdvertisementRequest\Domain\ValueObject\RejectionReason;
@@ -108,7 +108,7 @@ class AdvertisementRequest
         return $this->advertisementIdentifier === null;
     }
 
-    /** @throws DomainException */
+    /** @throws AdvertisementRequestNotPendingException */
     public function approve(PrincipalIdentifier $reviewer, DateTimeImmutable $reviewedAt): void
     {
         $this->assertReviewable($reviewedAt);
@@ -117,7 +117,7 @@ class AdvertisementRequest
         $this->reviewedAt = $reviewedAt;
     }
 
-    /** @throws DomainException */
+    /** @throws AdvertisementRequestNotPendingException */
     public function reject(PrincipalIdentifier $reviewer, DateTimeImmutable $reviewedAt, RejectionReason $reason): void
     {
         $this->assertReviewable($reviewedAt);
@@ -127,11 +127,11 @@ class AdvertisementRequest
         $this->rejectionReason = $reason;
     }
 
-    /** @throws DomainException */
+    /** @throws AdvertisementRequestNotPendingException */
     private function assertReviewable(DateTimeImmutable $reviewedAt): void
     {
         if ($this->status !== AdvertisementRequestStatus::PENDING) {
-            throw new DomainException('Only pending advertisement requests can be reviewed.');
+            throw new AdvertisementRequestNotPendingException();
         }
         if ($reviewedAt < $this->requestedAt) {
             throw new InvalidArgumentException('Review cannot precede submission.');

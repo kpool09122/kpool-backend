@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 return [
+    'advertisement_wiki_not_found' => '未找到投放目标Wiki。',
+    'invalid_advertisement' => '广告输入内容无效。',
     'advertisement_image_not_found' => '未找到广告图片。',
     'invalid_advertisement_image_identifier' => '图片标识符无效。',
     'invalid_advertisement_image_list_query' => '广告图片列表的查询参数无效。',

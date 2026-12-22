@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 return [
+    'advertisement_wiki_not_found' => '掲載先のWikiが見つかりません。',
+    'invalid_advertisement' => '広告の入力内容が不正です。',
     'advertisement_image_not_found' => '広告画像が見つかりません。',
     'invalid_advertisement_image_identifier' => '画像識別子が不正です。',
     'invalid_advertisement_image_list_query' => '広告画像一覧の取得条件が不正です。',

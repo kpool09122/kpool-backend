@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace Monetization\Billing\Infrastructure\Factory;
 
 use DateTimeImmutable;
-use DomainException;
 use Exception;
 use Illuminate\Contracts\Container\BindingResolutionException;
 use Mockery;
 use Source\Monetization\Account\Domain\ValueObject\MonetizationAccountIdentifier;
+use Source\Monetization\Billing\Domain\Exception\InvalidInvoiceAmountsException;
 use Source\Monetization\Billing\Domain\Factory\InvoiceFactoryInterface;
 use Source\Monetization\Billing\Domain\ValueObject\Discount;
 use Source\Monetization\Billing\Domain\ValueObject\InvoiceIdentifier;
@@ -99,7 +99,7 @@ class InvoiceFactoryTest extends TestCase
         $this->app()->instance(UuidGeneratorInterface::class, $generator);
         $factory = $this->app()->make(InvoiceFactoryInterface::class);
 
-        $this->expectException(DomainException::class);
+        $this->expectException(InvalidInvoiceAmountsException::class);
         $factory->create(
             new OrderIdentifier(StrTestHelper::generateUuid()),
             new MonetizationAccountIdentifier(StrTestHelper::generateUuid()),
@@ -129,7 +129,7 @@ class InvoiceFactoryTest extends TestCase
         $this->app()->instance(UuidGeneratorInterface::class, $generator);
         $factory = $this->app()->make(InvoiceFactoryInterface::class);
 
-        $this->expectException(DomainException::class);
+        $this->expectException(InvalidInvoiceAmountsException::class);
         $factory->create(
             new OrderIdentifier(StrTestHelper::generateUuid()),
             new MonetizationAccountIdentifier(StrTestHelper::generateUuid()),

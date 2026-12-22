@@ -11,6 +11,7 @@ class AdvertisementStatusTest extends TestCase
 {
     public function testPersistedValues(): void
     {
+        self::assertSame('unpublished', AdvertisementStatus::UNPUBLISHED->value);
         self::assertSame('active', AdvertisementStatus::ACTIVE->value);
         self::assertSame('stopped', AdvertisementStatus::STOPPED->value);
     }

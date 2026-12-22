@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Source\Monetization\Billing\Infrastructure\Factory;
 
 use DateTimeImmutable;
-use DomainException;
 use Source\Monetization\Account\Domain\ValueObject\MonetizationAccountIdentifier;
 use Source\Monetization\Billing\Domain\Entity\Invoice;
+use Source\Monetization\Billing\Domain\Exception\InvalidInvoiceAmountsException;
 use Source\Monetization\Billing\Domain\Factory\InvoiceFactoryInterface;
 use Source\Monetization\Billing\Domain\ValueObject\Discount;
 use Source\Monetization\Billing\Domain\ValueObject\InvoiceIdentifier;
@@ -41,7 +41,7 @@ readonly class InvoiceFactory implements InvoiceFactoryInterface
         array $taxLines,
     ): Invoice {
         if ($lines === []) {
-            throw new DomainException('Invoice must have at least one line.');
+            throw new InvalidInvoiceAmountsException('Invoice must have at least one line.');
         }
 
         $this->assertCurrencies($lines, $currency);
@@ -95,7 +95,7 @@ readonly class InvoiceFactory implements InvoiceFactoryInterface
     {
         foreach ($lines as $line) {
             if ($line->unitPrice()->currency() !== $currency) {
-                throw new DomainException('Invoice lines must share the same currency.');
+                throw new InvalidInvoiceAmountsException('Invoice lines must share the same currency.');
             }
         }
     }

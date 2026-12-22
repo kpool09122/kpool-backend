@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace Source\Monetization\Settlement\Application\UseCase\Command\ExecuteTransfer;
 
 use DateTimeImmutable;
-use DomainException;
 use Source\Monetization\Account\Domain\Exception\CapabilityNotGrantedException;
+use Source\Monetization\Account\Domain\Exception\ConnectedAccountNotLinkedException;
 use Source\Monetization\Account\Domain\Exception\MonetizationAccountNotFoundException;
 use Source\Monetization\Account\Domain\Repository\MonetizationAccountRepositoryInterface;
+use Source\Monetization\Settlement\Domain\Exception\InvalidTransferStatusException;
+use Source\Monetization\Settlement\Domain\Exception\StripeTransferIdAlreadyRecordedException;
 use Source\Monetization\Settlement\Domain\Exception\TransferGatewayException;
 use Source\Monetization\Settlement\Domain\Exception\TransferNotFoundException;
 use Source\Monetization\Settlement\Domain\Repository\TransferRepositoryInterface;
@@ -59,7 +61,7 @@ readonly class ExecuteTransfer implements ExecuteTransferInterface
 
             $transfer->recordStripeTransferId($stripeTransferId);
             $transfer->markSent(new DateTimeImmutable());
-        } catch (DomainException|TransferGatewayException $e) {
+        } catch (CapabilityNotGrantedException|ConnectedAccountNotLinkedException|TransferGatewayException|StripeTransferIdAlreadyRecordedException|InvalidTransferStatusException $e) {
             $transfer->markFailed($e->getMessage(), new DateTimeImmutable());
         }
 

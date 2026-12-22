@@ -5,10 +5,11 @@ declare(strict_types=1);
 namespace Tests\Advertisement\Advertisement\Domain\Entity;
 
 use DateTimeImmutable;
-use DomainException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Source\Advertisement\Advertisement\Domain\Entity\Advertisement;
+use Source\Advertisement\Advertisement\Domain\Exception\AdvertisementDeliveryControlUnavailableException;
+use Source\Advertisement\Advertisement\Domain\Exception\InvalidAdvertisementChangeRequestException;
 use Source\Advertisement\Advertisement\Domain\ValueObject\AdvertisementIdentifier;
 use Source\Advertisement\Advertisement\Domain\ValueObject\AdvertisementStatus;
 use Source\Advertisement\AdvertisementRequest\Domain\ValueObject\RejectionReason;
@@ -19,6 +20,19 @@ use Tests\Advertisement\Support\AdvertisementFixture as Fixture;
 
 class AdvertisementTest extends TestCase
 {
+    public function testUnpublishedCannotBeActivatedByStopOrResume(): void
+    {
+        $advertisement = $this->advertisement(AdvertisementStatus::UNPUBLISHED);
+        foreach (['stop', 'resume'] as $operation) {
+            try {
+                $advertisement->$operation();
+                self::fail('Unpublished advertisements cannot use delivery controls.');
+            } catch (AdvertisementDeliveryControlUnavailableException) {
+                self::assertSame(AdvertisementStatus::UNPUBLISHED, $advertisement->status());
+            }
+        }
+    }
+
     public function testStopAndResumeDoNotChangeApprovedContractOrCreative(): void
     {
         $advertisement = $this->advertisement(AdvertisementStatus::ACTIVE);
@@ -81,7 +95,7 @@ class AdvertisementTest extends TestCase
         try {
             $advertisement->applyApprovedRequest($request);
             self::fail('Invalid request must not update approved values.');
-        } catch (DomainException) {
+        } catch (InvalidAdvertisementChangeRequestException) {
             self::assertEquals($snapshot, $advertisement);
         }
     }
