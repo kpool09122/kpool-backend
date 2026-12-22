@@ -49,7 +49,7 @@ readonly class CreateAdvertisement implements CreateAdvertisementInterface
         if (! $this->wikiExistenceService->exists($input->wikiIdentifier())) {
             throw new WikiNotFoundException();
         }
-        $advertisement = $this->advertisementFactory->createUnpublished($input->accountIdentifier(), $input->wikiIdentifier(), $input->creative(), $input->terms());
+        $advertisement = $this->advertisementFactory->create($input->accountIdentifier(), $input->wikiIdentifier(), $input->creative(), $input->terms());
         $this->advertisementRepository->save($advertisement);
         $output->setAdvertisement($advertisement);
     }
