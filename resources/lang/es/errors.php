@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 return [
+    'advertisement_update_unavailable' => 'Solo se pueden actualizar directamente los anuncios no publicados sin una revisión pendiente.',
     'advertisement_not_found' => 'No se encontró el anuncio.',
     'invalid_advertisement_identifier' => 'El identificador del anuncio no es válido.',
     'invalid_advertisement_list_query' => 'La consulta de la lista de anuncios no es válida.',
