@@ -11,12 +11,18 @@ readonly class Creative
     public function __construct(
         private ImageIdentifier $imageIdentifier,
         private DestinationUrl $destinationUrl,
+        private ImageIdentifier $mobileImageIdentifier,
     ) {
     }
 
     public function imageIdentifier(): ImageIdentifier
     {
         return $this->imageIdentifier;
+    }
+
+    public function mobileImageIdentifier(): ImageIdentifier
+    {
+        return $this->mobileImageIdentifier;
     }
 
     public function destinationUrl(): DestinationUrl

@@ -46,11 +46,19 @@ class AdvertisementRepositoryTest extends TestCase
     {
         $fixture = Fixture::create();
         $image = $fixture->image();
-        $this->app()->make(ImageRepositoryInterface::class)->save($image);
-        $advertisement = new Advertisement(new AdvertisementIdentifier(StrTestHelper::generateUuid()), $fixture->account, $fixture->wiki, Fixture::creative($image), Fixture::terms(), AdvertisementStatus::ACTIVE);
+        $mobileImage = $fixture->image();
+        $images = $this->app()->make(ImageRepositoryInterface::class);
+        $images->save($image);
+        $images->save($mobileImage);
+        $advertisement = new Advertisement(new AdvertisementIdentifier(StrTestHelper::generateUuid()), $fixture->account, $fixture->wiki, Fixture::creative($image, $mobileImage), Fixture::terms(), AdvertisementStatus::ACTIVE);
         $repository = $this->app()->make(AdvertisementRepositoryInterface::class);
         $repository->save($advertisement);
-        foreach (['advertisement_images' => (string) $image->imageIdentifier(), 'wikis' => (string) $fixture->wiki] as $table => $id) {
+        $references = [
+            ['advertisement_images', (string) $image->imageIdentifier()],
+            ['advertisement_images', (string) $mobileImage->imageIdentifier()],
+            ['wikis', (string) $fixture->wiki],
+        ];
+        foreach ($references as [$table, $id]) {
             try {
                 DB::transaction(static fn () => DB::table($table)->where('id', $id)->delete());
                 self::fail('Referenced image/Wiki must not be deleted.');

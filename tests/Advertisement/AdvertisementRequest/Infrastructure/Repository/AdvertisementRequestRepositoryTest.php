@@ -72,7 +72,7 @@ class AdvertisementRequestRepositoryTest extends TestCase
         $advertisements->save($otherAdvertisement);
         $factory = $this->app()->make(AdvertisementRequestFactoryInterface::class);
         $repository = $this->app()->make(AdvertisementRequestRepositoryInterface::class);
-        $first = $factory->create($fixture->account, $fixture->principal, $fixture->wiki, Fixture::creative($replacement), Fixture::terms(50, 30000, false), Fixture::at(), $advertisement->advertisementIdentifier());
+        $first = $factory->create($fixture->account, $fixture->principal, $fixture->wiki, Fixture::creative($replacement, $original), Fixture::terms(50, 30000, false), Fixture::at(), $advertisement->advertisementIdentifier());
         $second = $factory->create($fixture->account, $fixture->principal, $fixture->wiki, Fixture::creative($original), Fixture::terms(75, 40000), Fixture::at()->modify('+1 hour'), $advertisement->advertisementIdentifier());
         $foreignRequest = $factory->create($other->account, $other->principal, $other->wiki, Fixture::creative($foreign), Fixture::terms(), Fixture::at(), $otherAdvertisement->advertisementIdentifier());
         foreach ([$second, $foreignRequest, $first] as $request) {
@@ -89,6 +89,8 @@ class AdvertisementRequestRepositoryTest extends TestCase
         self::assertNotNull($savedAdvertisement);
         self::assertEquals($advertisement, $savedAdvertisement);
         self::assertSame(AdvertisementStatus::STOPPED, $savedAdvertisement->status());
+        self::assertEquals($replacement->imageIdentifier(), $savedAdvertisement->creative()->imageIdentifier());
+        self::assertEquals($original->imageIdentifier(), $savedAdvertisement->creative()->mobileImageIdentifier());
         self::assertEquals([$first, $second], $repository->findByAdvertisement($advertisement->advertisementIdentifier()));
         $savedSecond = $repository->findById($second->requestIdentifier());
         self::assertNotNull($savedSecond);

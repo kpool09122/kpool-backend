@@ -99,6 +99,19 @@ class Wiki extends Model
         ]);
     }
 
+    public function displayName(): ?string
+    {
+        $name = match ($this->resource_type) {
+            'talent' => $this->talentBasic?->name,
+            'group' => $this->groupBasic?->name,
+            'agency' => $this->agencyBasic?->name,
+            'song' => $this->songBasic?->name,
+            default => null,
+        };
+
+        return trim($name ?? '') !== '' ? $name : $this->title;
+    }
+
     /**
      * @return HasOne<WikiTalentBasic>
      */

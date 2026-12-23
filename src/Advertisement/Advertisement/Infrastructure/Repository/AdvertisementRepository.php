@@ -29,7 +29,11 @@ class AdvertisementRepository implements AdvertisementRepositoryInterface
             new AdvertisementIdentifier($model->id),
             new AccountIdentifier($model->account_id),
             new WikiIdentifier($model->wiki_id),
-            new Creative(new ImageIdentifier($model->image_id), new DestinationUrl($model->destination_url)),
+            new Creative(
+                new ImageIdentifier($model->image_id),
+                new DestinationUrl($model->destination_url),
+                new ImageIdentifier($model->mobile_image_id),
+            ),
             new AdvertisementTerms(new Money($model->cpc, Currency::USD), new ContractPeriod($model->starts_at->toDateTimeImmutable(), $model->ends_at->toDateTimeImmutable()), new Money($model->budget, Currency::USD), $model->auto_renew),
             AdvertisementStatus::from($model->status),
         );
@@ -41,6 +45,7 @@ class AdvertisementRepository implements AdvertisementRepositoryInterface
             'account_id' => (string) $advertisement->accountIdentifier(),
             'wiki_id' => (string) $advertisement->wikiIdentifier(),
             'image_id' => (string) $advertisement->creative()->imageIdentifier(),
+            'mobile_image_id' => (string) $advertisement->creative()->mobileImageIdentifier(),
             'destination_url' => (string) $advertisement->creative()->destinationUrl(),
             'cpc' => $advertisement->terms()->cpc()->amount(),
             'budget' => $advertisement->terms()->budget()->amount(),

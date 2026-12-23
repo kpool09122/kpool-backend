@@ -42,9 +42,13 @@ readonly class CreateAdvertisement implements CreateAdvertisementInterface
         if ($principal === null || ! $this->accountMembershipService->belongsToActiveAccount($principal->identityIdentifier(), $input->accountIdentifier()) || ! $this->policyEvaluator->evaluate($principal, Action::ADVERTISEMENT_CREATE, new Resource(ResourceType::ADVERTISEMENT, $input->accountIdentifier()))) {
             throw new UnauthorizedException();
         }
-        $image = $this->imageRepository->findById($input->creative()->imageIdentifier());
-        if ($image === null || (string) $image->accountIdentifier() !== (string) $input->accountIdentifier()) {
-            throw new ImageNotFoundException();
+        $desktopImageIdentifier = $input->creative()->imageIdentifier();
+        $mobileImageIdentifier = $input->creative()->mobileImageIdentifier();
+        foreach ([(string) $desktopImageIdentifier => $desktopImageIdentifier, (string) $mobileImageIdentifier => $mobileImageIdentifier] as $imageIdentifier) {
+            $image = $this->imageRepository->findById($imageIdentifier);
+            if ($image === null || (string) $image->accountIdentifier() !== (string) $input->accountIdentifier()) {
+                throw new ImageNotFoundException();
+            }
         }
         if (! $this->wikiExistenceService->exists($input->wikiIdentifier())) {
             throw new WikiNotFoundException();

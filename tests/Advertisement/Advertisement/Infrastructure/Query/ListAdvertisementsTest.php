@@ -68,8 +68,11 @@ class ListAdvertisementsTest extends TestCase
         self::assertSame([
             'advertisementIdentifier' => $stored->id,
             'wikiIdentifier' => $stored->wiki_id,
+            'wikiName' => '채영',
             'imageIdentifier' => $stored->image_id,
             'imageUrl' => '/api/v1/advertisement/images/' . TypedValue::string($stored->image_id),
+            'mobileImageIdentifier' => $stored->mobile_image_id,
+            'mobileImageUrl' => '/api/v1/advertisement/images/' . TypedValue::string($stored->mobile_image_id),
             'cpc' => 25,
             'budget' => 10000,
             'startsAt' => '2026-12-19T12:34:56+00:00',

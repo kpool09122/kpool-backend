@@ -42,8 +42,11 @@ class GetAdvertisementTest extends TestCase
         self::assertSame([
             'advertisementIdentifier' => (string) $advertisement->advertisementIdentifier(),
             'wikiIdentifier' => (string) $advertisement->wikiIdentifier(),
+            'wikiName' => '채영',
             'imageIdentifier' => (string) $advertisement->creative()->imageIdentifier(),
             'imageUrl' => '/api/v1/advertisement/images/' . $advertisement->creative()->imageIdentifier(),
+            'mobileImageIdentifier' => (string) $advertisement->creative()->mobileImageIdentifier(),
+            'mobileImageUrl' => '/api/v1/advertisement/images/' . $advertisement->creative()->mobileImageIdentifier(),
             'destinationUrl' => 'https://example.com/advertisement?campaign=1',
             'cpc' => 25,
             'budget' => 10000,

@@ -11,12 +11,14 @@ use Source\Advertisement\Image\Domain\ValueObject\ImageIdentifier;
 
 class CreativeTest extends TestCase
 {
-    public function testPreservesFixedImageReferenceAndDestination(): void
+    public function testPreservesBothImageReferencesAndDestination(): void
     {
         $image = new ImageIdentifier('69200000-0000-7000-8000-000000000099');
         $url = new DestinationUrl('https://example.com');
-        $creative = new Creative($image, $url);
+        $mobileImage = new ImageIdentifier('69200000-0000-7000-8000-000000000098');
+        $creative = new Creative($image, $url, $mobileImage);
         self::assertSame($image, $creative->imageIdentifier());
+        self::assertSame($mobileImage, $creative->mobileImageIdentifier());
         self::assertSame($url, $creative->destinationUrl());
     }
 }

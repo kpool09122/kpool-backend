@@ -54,7 +54,11 @@ readonly class CreateAdvertisementAction
                     $this->accountContext->principal()->accountIdentifier(),
                     $this->advertisementContext->principalIdentifier,
                     new WikiIdentifier($request->wikiIdentifier()),
-                    new Creative(new ImageIdentifier($request->imageIdentifier()), new DestinationUrl($request->destinationUrl())),
+                    new Creative(
+                        new ImageIdentifier($request->imageIdentifier()),
+                        new DestinationUrl($request->destinationUrl()),
+                        new ImageIdentifier($request->mobileImageIdentifier()),
+                    ),
                     new AdvertisementTerms(
                         new Money($request->cpc(), Currency::USD),
                         new ContractPeriod((new DateTimeImmutable($request->startsAt()))->setTimezone($utc), (new DateTimeImmutable($request->endsAt()))->setTimezone($utc)),

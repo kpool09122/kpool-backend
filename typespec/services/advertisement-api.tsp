@@ -209,6 +209,7 @@ interface ImageOperations {
 model CreateAdvertisementRequest {
   wikiIdentifier: Uuid;
   imageIdentifier: Uuid;
+  mobileImageIdentifier: Uuid;
   @doc("HTTP(S) destination URL without user information. Stored only; never fetched by this operation.")
   @format("uri") destinationUrl: string;
   @doc("Cost per click in USD cents.")
@@ -228,9 +229,14 @@ model CreateAdvertisementResponse {
 model AdvertisementSummary {
   advertisementIdentifier: Uuid;
   wikiIdentifier: Uuid;
+  @doc("Display name of the selected Wiki, or null if no name is available.")
+  wikiName: string | null;
   imageIdentifier: Uuid;
-  @doc("Relative URL of the existing corporation-scoped authenticated image preview API; requires image_read permission separately.")
+  @doc("Relative URL of the corporation-scoped desktop image preview API; requires image_read permission separately.")
   imageUrl: string;
+  mobileImageIdentifier: Uuid;
+  @doc("Relative URL of the corporation-scoped mobile image preview API; requires image_read permission separately.")
+  mobileImageUrl: string;
   @doc("Cost per click in USD cents.")
   @minValue(20) @maxValue(9223372036854775807) cpc: int64;
   @doc("Budget for the contract period in USD cents.")
@@ -260,7 +266,7 @@ interface AdvertisementOperations {
   @route("/advertisements/{advertisementIdentifier}")
   @useAuth(SessionCookieAuth)
   @get
-  @doc("Return saved settings of an advertisement in the server-resolved corporation Account, including unpublished, active and stopped advertisements. Requires active direct Account membership, active Advertisement Principal and fresh advertisement_read permission, shared with listing (initially Administrator only). No Account or Principal input is accepted. Insufficient permission returns 403 before looking up the advertisement; absent or foreign advertisements return 404. An unenrolled Principal returns 404 at context resolution. Wiki identification is wikiIdentifier; amounts are USD cents. imageUrl refers to the existing corporation-scoped image API and requires image_read separately. Does not include review history or delivery statistics.")
+  @doc("Return saved settings of an advertisement in the server-resolved corporation Account, including unpublished, active and stopped advertisements. Requires active direct Account membership, active Advertisement Principal and fresh advertisement_read permission, shared with listing (initially Administrator only). No Account or Principal input is accepted. Insufficient permission returns 403 before looking up the advertisement; absent or foreign advertisements return 404. An unenrolled Principal returns 404 at context resolution. The selected Wiki is identified by wikiIdentifier and displayed using wikiName. Amounts are USD cents. imageUrl refers to the existing corporation-scoped image API and requires image_read separately. Does not include review history or delivery statistics.")
   getAdvertisement(@path advertisementIdentifier: Uuid): GetAdvertisementResponse | UnauthorizedProblemResponse | ForbiddenProblemResponse | NotFoundProblemResponse | UnprocessableEntityProblemResponse | TooManyRequestsProblemResponse | InternalServerErrorProblemResponse | ServiceUnavailableProblemResponse;
 
   @route("/advertisements")
@@ -277,6 +283,6 @@ interface AdvertisementOperations {
   @route("/advertisements")
   @useAuth(SessionCookieAuth)
   @post
-  @doc("Create an unpublished advertisement, not a request or delivery. Requires active direct membership of the selected corporation Account, active Advertisement Principal and fresh advertisement_create permission (initially Administrator only). Account and actor are resolved by the server. Wiki must exist; image must belong to that corporation. Missing or foreign image and missing Wiki return 404; permission failure returns 403; invalid URL, USD-cent amounts or period return 422. Stop/resume cannot activate an unpublished advertisement. Existing approved advertisements retain their active/stopped behavior. Editing, submission and initial publication are out of scope.")
+  @doc("Create an unpublished advertisement, not a request or delivery. Requires active direct membership of the selected corporation Account, active Advertisement Principal and fresh advertisement_create permission (initially Administrator only). Account and actor are resolved by the server. Wiki must exist. imageIdentifier is the desktop image and mobileImageIdentifier is the mobile image. Both fields are required. Both images must belong to the corporation. A missing or foreign image or a missing Wiki returns 404; permission failure returns 403; invalid URL, USD-cent amounts or period return 422. Stop/resume cannot activate an unpublished advertisement. Existing approved advertisements retain their active/stopped behavior. Editing, submission and initial publication are out of scope.")
   createAdvertisement(@body body: CreateAdvertisementRequest): CreateAdvertisementResponse | UnauthorizedProblemResponse | ForbiddenProblemResponse | NotFoundProblemResponse | UnprocessableEntityProblemResponse | CsrfTokenMismatchProblemResponse | TooManyRequestsProblemResponse | InternalServerErrorProblemResponse | ServiceUnavailableProblemResponse;
 }
