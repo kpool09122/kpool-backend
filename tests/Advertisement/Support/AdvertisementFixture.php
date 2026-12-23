@@ -29,7 +29,9 @@ class AdvertisementFixture
 
     public static function creative(int $n = 1): Creative
     {
-        return new Creative(new ImageIdentifier(self::id($n)), new DestinationUrl('https://example.com/'.$n));
+        $image = new ImageIdentifier(self::id($n));
+
+        return new Creative($image, new DestinationUrl('https://example.com/'.$n), $image);
     }
 
     public static function terms(int $cpc = 20): AdvertisementTerms

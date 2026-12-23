@@ -57,7 +57,7 @@ readonly class AdvertisementPersistenceTestData
 
     public static function creative(Image $image, ?Image $mobileImage = null): Creative
     {
-        return new Creative($image->imageIdentifier(), new DestinationUrl('https://example.com/advertisement?campaign=1'), $mobileImage?->imageIdentifier());
+        return new Creative($image->imageIdentifier(), new DestinationUrl('https://example.com/advertisement?campaign=1'), ($mobileImage ?? $image)->imageIdentifier());
     }
 
     public static function terms(int $cpc = 25, int $budget = 10000, bool $renew = true): AdvertisementTerms

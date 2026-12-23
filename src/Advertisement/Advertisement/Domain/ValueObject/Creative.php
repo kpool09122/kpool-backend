@@ -8,14 +8,11 @@ use Source\Advertisement\Image\Domain\ValueObject\ImageIdentifier;
 
 readonly class Creative
 {
-    private ImageIdentifier $mobileImageIdentifier;
-
     public function __construct(
         private ImageIdentifier $imageIdentifier,
         private DestinationUrl $destinationUrl,
-        ?ImageIdentifier $mobileImageIdentifier = null,
+        private ImageIdentifier $mobileImageIdentifier,
     ) {
-        $this->mobileImageIdentifier = $mobileImageIdentifier ?? $imageIdentifier;
     }
 
     public function imageIdentifier(): ImageIdentifier

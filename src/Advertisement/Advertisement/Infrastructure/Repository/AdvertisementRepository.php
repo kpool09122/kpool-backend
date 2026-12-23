@@ -32,7 +32,7 @@ class AdvertisementRepository implements AdvertisementRepositoryInterface
             new Creative(
                 new ImageIdentifier($model->image_id),
                 new DestinationUrl($model->destination_url),
-                $model->mobile_image_id === null ? null : new ImageIdentifier($model->mobile_image_id),
+                new ImageIdentifier($model->mobile_image_id),
             ),
             new AdvertisementTerms(new Money($model->cpc, Currency::USD), new ContractPeriod($model->starts_at->toDateTimeImmutable(), $model->ends_at->toDateTimeImmutable()), new Money($model->budget, Currency::USD), $model->auto_renew),
             AdvertisementStatus::from($model->status),

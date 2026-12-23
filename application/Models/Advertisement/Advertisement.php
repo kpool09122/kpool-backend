@@ -20,7 +20,7 @@ use Override;
  * @property string $wiki_id
  * @property-read ?Wiki $wiki
  * @property string $image_id
- * @property ?string $mobile_image_id
+ * @property string $mobile_image_id
  * @property string $destination_url
  * @property int $cpc
  * @property int $budget

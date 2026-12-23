@@ -17,7 +17,7 @@ use Override;
  * @property string $wiki_id
  * @property ?string $advertisement_id
  * @property string $image_id
- * @property ?string $mobile_image_id
+ * @property string $mobile_image_id
  * @property string $destination_url
  * @property int $cpc
  * @property int $budget
