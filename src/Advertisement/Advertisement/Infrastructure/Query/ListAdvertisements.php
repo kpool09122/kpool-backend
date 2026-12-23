@@ -47,11 +47,12 @@ readonly class ListAdvertisements implements ListAdvertisementsInterface
         }
 
         $page = AdvertisementModel::query()
+            ->withTargetWiki()
             ->where('account_id', (string) $input->accountIdentifier())
             ->orderByDesc('id')
             ->cursorPaginate(
                 perPage: $input->perPage(),
-                columns: ['id', 'wiki_id', 'image_id', 'cpc', 'budget', 'starts_at', 'ends_at', 'status'],
+                columns: ['id', 'wiki_id', 'image_id', 'mobile_image_id', 'cpc', 'budget', 'starts_at', 'ends_at', 'status'],
                 cursor: $input->cursor(),
             );
 
@@ -60,8 +61,11 @@ readonly class ListAdvertisements implements ListAdvertisementsInterface
                 static fn (AdvertisementModel $advertisement): AdvertisementReadModel => new AdvertisementReadModel(
                     advertisementIdentifier: $advertisement->id,
                     wikiIdentifier: $advertisement->wiki_id,
+                    wikiName: $advertisement->wiki?->displayName(),
                     imageIdentifier: $advertisement->image_id,
                     imageUrl: '/api/v1/advertisement/images/' . $advertisement->image_id,
+                    mobileImageIdentifier: $advertisement->mobile_image_id ?? $advertisement->image_id,
+                    mobileImageUrl: '/api/v1/advertisement/images/' . ($advertisement->mobile_image_id ?? $advertisement->image_id),
                     cpc: $advertisement->cpc,
                     budget: $advertisement->budget,
                     startsAt: $advertisement->starts_at->format(DATE_ATOM),

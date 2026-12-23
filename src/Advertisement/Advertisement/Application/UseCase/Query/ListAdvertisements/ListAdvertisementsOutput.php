@@ -20,7 +20,7 @@ class ListAdvertisementsOutput implements ListAdvertisementsOutputPort
         $this->nextCursor = $nextCursor;
     }
 
-    /** @return array{advertisements:list<array{advertisementIdentifier:string,wikiIdentifier:string,imageIdentifier:string,imageUrl:string,cpc:int,budget:int,startsAt:string,endsAt:string,status:string}>,nextCursor:?string} */
+    /** @return array{advertisements:list<array{advertisementIdentifier:string,wikiIdentifier:string,wikiName:?string,imageIdentifier:string,imageUrl:string,mobileImageIdentifier:string,mobileImageUrl:string,cpc:int,budget:int,startsAt:string,endsAt:string,status:string}>,nextCursor:?string} */
     public function toArray(): array
     {
         return [

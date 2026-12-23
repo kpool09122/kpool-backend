@@ -9,8 +9,11 @@ readonly class AdvertisementReadModel
     public function __construct(
         public string $advertisementIdentifier,
         public string $wikiIdentifier,
+        public ?string $wikiName,
         public string $imageIdentifier,
         public string $imageUrl,
+        public string $mobileImageIdentifier,
+        public string $mobileImageUrl,
         public int $cpc,
         public int $budget,
         public string $startsAt,
@@ -19,14 +22,17 @@ readonly class AdvertisementReadModel
     ) {
     }
 
-    /** @return array{advertisementIdentifier:string,wikiIdentifier:string,imageIdentifier:string,imageUrl:string,cpc:int,budget:int,startsAt:string,endsAt:string,status:string} */
+    /** @return array{advertisementIdentifier:string,wikiIdentifier:string,wikiName:?string,imageIdentifier:string,imageUrl:string,mobileImageIdentifier:string,mobileImageUrl:string,cpc:int,budget:int,startsAt:string,endsAt:string,status:string} */
     public function toArray(): array
     {
         return [
             'advertisementIdentifier' => $this->advertisementIdentifier,
             'wikiIdentifier' => $this->wikiIdentifier,
+            'wikiName' => $this->wikiName,
             'imageIdentifier' => $this->imageIdentifier,
             'imageUrl' => $this->imageUrl,
+            'mobileImageIdentifier' => $this->mobileImageIdentifier,
+            'mobileImageUrl' => $this->mobileImageUrl,
             'cpc' => $this->cpc,
             'budget' => $this->budget,
             'startsAt' => $this->startsAt,

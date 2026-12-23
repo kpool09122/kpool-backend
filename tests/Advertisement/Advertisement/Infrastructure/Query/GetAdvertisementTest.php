@@ -36,14 +36,18 @@ class GetAdvertisementTest extends TestCase
     {
         $data = AdvertisementImageTestData::create();
         $advertisement = $this->saveAdvertisement($data);
+        DB::table('advertisements')->where('id', (string) $advertisement->advertisementIdentifier())->update(['mobile_image_id' => null]);
         $viewer = AdvertisementImageTestData::create(account: $data->account);
         $result = $this->app()->make(GetAdvertisementInterface::class)->process(new GetAdvertisementInput($viewer->account, $viewer->principal, $advertisement->advertisementIdentifier()));
 
         self::assertSame([
             'advertisementIdentifier' => (string) $advertisement->advertisementIdentifier(),
             'wikiIdentifier' => (string) $advertisement->wikiIdentifier(),
+            'wikiName' => '채영',
             'imageIdentifier' => (string) $advertisement->creative()->imageIdentifier(),
             'imageUrl' => '/api/v1/advertisement/images/' . $advertisement->creative()->imageIdentifier(),
+            'mobileImageIdentifier' => (string) $advertisement->creative()->imageIdentifier(),
+            'mobileImageUrl' => '/api/v1/advertisement/images/' . $advertisement->creative()->imageIdentifier(),
             'destinationUrl' => 'https://example.com/advertisement?campaign=1',
             'cpc' => 25,
             'budget' => 10000,

@@ -55,9 +55,9 @@ readonly class AdvertisementPersistenceTestData
         return new DateTimeImmutable('2026-12-19T12:34:56+00:00');
     }
 
-    public static function creative(Image $image): Creative
+    public static function creative(Image $image, ?Image $mobileImage = null): Creative
     {
-        return new Creative($image->imageIdentifier(), new DestinationUrl('https://example.com/advertisement?campaign=1'));
+        return new Creative($image->imageIdentifier(), new DestinationUrl('https://example.com/advertisement?campaign=1'), $mobileImage?->imageIdentifier());
     }
 
     public static function terms(int $cpc = 25, int $budget = 10000, bool $renew = true): AdvertisementTerms

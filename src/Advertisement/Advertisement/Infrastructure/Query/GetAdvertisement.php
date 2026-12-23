@@ -42,6 +42,7 @@ readonly class GetAdvertisement implements GetAdvertisementInterface
         }
 
         $advertisement = AdvertisementModel::query()
+            ->withTargetWiki()
             ->where('account_id', (string) $input->accountIdentifier())
             ->find((string) $input->advertisementIdentifier());
         if ($advertisement === null) {
@@ -51,8 +52,11 @@ readonly class GetAdvertisement implements GetAdvertisementInterface
         return new AdvertisementDetailReadModel(
             advertisementIdentifier: $advertisement->id,
             wikiIdentifier: $advertisement->wiki_id,
+            wikiName: $advertisement->wiki?->displayName(),
             imageIdentifier: $advertisement->image_id,
             imageUrl: '/api/v1/advertisement/images/' . $advertisement->image_id,
+            mobileImageIdentifier: $advertisement->mobile_image_id ?? $advertisement->image_id,
+            mobileImageUrl: '/api/v1/advertisement/images/' . ($advertisement->mobile_image_id ?? $advertisement->image_id),
             destinationUrl: $advertisement->destination_url,
             cpc: $advertisement->cpc,
             budget: $advertisement->budget,

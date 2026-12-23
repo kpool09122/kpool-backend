@@ -17,6 +17,7 @@ use Source\Advertisement\Advertisement\Application\UseCase\Query\ListAdvertiseme
 use Source\Advertisement\Advertisement\Application\UseCase\Query\ListAdvertisements\ListAdvertisementsOutput;
 use Source\Advertisement\Advertisement\Domain\Repository\AdvertisementRepositoryInterface;
 use Source\Advertisement\Advertisement\Domain\ValueObject\AdvertisementStatus;
+use Source\Advertisement\Advertisement\Domain\ValueObject\Creative;
 use Source\Advertisement\Image\Application\Exception\ImageNotFoundException;
 use Source\Advertisement\Image\Domain\Entity\Image;
 use Source\Advertisement\Image\Domain\Repository\ImageRepositoryInterface;
@@ -46,7 +47,13 @@ class CreateAdvertisementTest extends TestCase
         $wiki = new WikiIdentifier(StrTestHelper::generateUuid());
         $image = new Image(new ImageIdentifier(AdvertisementFixture::id()), $other->account, new ImagePath('foreign.webp'), $other->principal, new DateTimeImmutable());
         $repository = $this->app()->make(ImageRepositoryInterface::class);
-        $input = new CreateAdvertisementInput($data->account, $data->principal, $wiki, AdvertisementFixture::creative(), AdvertisementFixture::terms());
+        $defaultCreative = AdvertisementFixture::creative();
+        $ownedImage = new Image(new ImageIdentifier(AdvertisementFixture::id(2)), $data->account, new ImagePath('owned.webp'), $data->principal, new DateTimeImmutable());
+        $repository->save($ownedImage);
+        $creatives = [
+            new Creative($image->imageIdentifier(), $defaultCreative->destinationUrl(), $ownedImage->imageIdentifier()),
+            new Creative($ownedImage->imageIdentifier(), $defaultCreative->destinationUrl(), $image->imageIdentifier()),
+        ];
         $useCase = $this->app()->make(CreateAdvertisementInterface::class);
         $output = new CreateAdvertisementOutput();
         foreach ([false, true] as $saved) {
@@ -54,16 +61,21 @@ class CreateAdvertisementTest extends TestCase
                 $repository->save($image);
             }
 
-            try {
-                $useCase->process($input, $output);
-                self::fail('Missing and foreign images must be rejected.');
-            } catch (ImageNotFoundException) {
-                self::assertNull($output->advertisement());
-                $this->assertDatabaseCount('advertisements', 0);
+            foreach ($creatives as $creative) {
+                $input = new CreateAdvertisementInput($data->account, $data->principal, $wiki, $creative, AdvertisementFixture::terms());
+
+                try {
+                    $useCase->process($input, $output);
+                    self::fail('Missing and foreign images must be rejected.');
+                } catch (ImageNotFoundException) {
+                    self::assertNull($output->advertisement());
+                    $this->assertDatabaseCount('advertisements', 0);
+                }
             }
         }
         $ownImage = new Image($image->imageIdentifier(), $data->account, $image->imagePath(), $data->principal, $image->uploadedAt());
         $repository->save($ownImage);
+        $input = new CreateAdvertisementInput($data->account, $data->principal, $wiki, $creatives[0], AdvertisementFixture::terms());
 
         try {
             $useCase->process($input, $output);
@@ -178,8 +190,12 @@ class CreateAdvertisementTest extends TestCase
         $wiki = new WikiIdentifier(StrTestHelper::generateUuid());
         CreateWiki::create((string) $wiki, 'talent', ['slug' => 'ad-' . $wiki]);
         $image = new Image(new ImageIdentifier(AdvertisementFixture::id()), $data->account, new ImagePath('images/ad.webp'), $data->principal, new DateTimeImmutable());
-        $this->app()->make(ImageRepositoryInterface::class)->save($image);
-        $input = new CreateAdvertisementInput($data->account, $data->principal, $wiki, AdvertisementFixture::creative(), AdvertisementFixture::terms());
+        $mobileImage = new Image(new ImageIdentifier(AdvertisementFixture::id(2)), $data->account, new ImagePath('images/ad-mobile.webp'), $data->principal, new DateTimeImmutable());
+        $imageRepository = $this->app()->make(ImageRepositoryInterface::class);
+        $imageRepository->save($image);
+        $imageRepository->save($mobileImage);
+        $creative = new Creative($image->imageIdentifier(), AdvertisementFixture::creative()->destinationUrl(), $mobileImage->imageIdentifier());
+        $input = new CreateAdvertisementInput($data->account, $data->principal, $wiki, $creative, AdvertisementFixture::terms());
         $output = new CreateAdvertisementOutput();
 
         DB::transaction(fn () => $this->app()->make(CreateAdvertisementInterface::class)->process($input, $output));
@@ -196,6 +212,8 @@ class CreateAdvertisementTest extends TestCase
         $listed = $listOutput->toArray();
         self::assertSame([(string) $advertisement->advertisementIdentifier()], array_column($listed['advertisements'], 'advertisementIdentifier'));
         self::assertSame('unpublished', $listed['advertisements'][0]['status']);
+        self::assertSame((string) $image->imageIdentifier(), $listed['advertisements'][0]['imageIdentifier']);
+        self::assertSame((string) $mobileImage->imageIdentifier(), $listed['advertisements'][0]['mobileImageIdentifier']);
         self::assertSame(['advertisementIdentifier' => (string) $advertisement->advertisementIdentifier()], $output->toArray());
         self::assertEquals($advertisement, $this->app()->make(AdvertisementRepositoryInterface::class)->findById($advertisement->advertisementIdentifier()));
         $this->assertDatabaseCount('advertisements', 1);

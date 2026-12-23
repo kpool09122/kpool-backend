@@ -15,6 +15,7 @@ class CreateAdvertisementRequest extends FormRequest
         return [
             'wikiIdentifier' => ['required', 'uuid'],
             'imageIdentifier' => ['required', 'uuid'],
+            'mobileImageIdentifier' => ['sometimes', 'required', 'uuid'],
             'destinationUrl' => ['required', 'string', 'url:http,https'],
             'cpc' => ['required', 'integer', 'min:20', 'max:9223372036854775807'],
             'budget' => ['required', 'integer', 'gte:cpc', 'max:9223372036854775807'],
@@ -32,6 +33,11 @@ class CreateAdvertisementRequest extends FormRequest
     public function imageIdentifier(): string
     {
         return RequestValue::string($this->input('imageIdentifier'));
+    }
+
+    public function mobileImageIdentifier(): string
+    {
+        return RequestValue::string($this->input('mobileImageIdentifier', $this->imageIdentifier()));
     }
 
     public function destinationUrl(): string

@@ -17,6 +17,7 @@ use Override;
  * @property string $wiki_id
  * @property ?string $advertisement_id
  * @property string $image_id
+ * @property ?string $mobile_image_id
  * @property string $destination_url
  * @property int $cpc
  * @property int $budget
@@ -29,7 +30,7 @@ use Override;
  * @property ?Carbon $reviewed_at
  * @property ?string $rejection_reason
  */
-#[Fillable(['id', 'account_id', 'applicant_id', 'wiki_id', 'advertisement_id', 'image_id', 'destination_url', 'cpc', 'budget', 'starts_at', 'ends_at', 'auto_renew', 'requested_at', 'status', 'reviewed_by', 'reviewed_at', 'rejection_reason'])]
+#[Fillable(['id', 'account_id', 'applicant_id', 'wiki_id', 'advertisement_id', 'image_id', 'mobile_image_id', 'destination_url', 'cpc', 'budget', 'starts_at', 'ends_at', 'auto_renew', 'requested_at', 'status', 'reviewed_by', 'reviewed_at', 'rejection_reason'])]
 #[Table(name: 'advertisement_requests', keyType: 'string')]
 class AdvertisementRequest extends Model
 {
