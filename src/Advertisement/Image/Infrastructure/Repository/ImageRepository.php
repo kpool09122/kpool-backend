@@ -21,6 +21,23 @@ class ImageRepository implements ImageRepositoryInterface
         return $model === null ? null : $this->toEntity($model);
     }
 
+    public function findByIds(array $imageIdentifiers): array
+    {
+        if ($imageIdentifiers === []) {
+            return [];
+        }
+
+        $models = ImageModel::query()
+            ->whereIn('id', array_map(static fn (ImageIdentifier $identifier): string => (string) $identifier, $imageIdentifiers))
+            ->get();
+        $imagesById = [];
+        foreach ($models as $model) {
+            $imagesById[$model->id] = $this->toEntity($model);
+        }
+
+        return $imagesById;
+    }
+
     public function save(Image $image): void
     {
         ImageModel::query()->updateOrCreate(['id' => (string) $image->imageIdentifier()], [

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Source\Advertisement\Advertisement\Domain\Entity;
 
 use Source\Advertisement\Advertisement\Domain\Exception\AdvertisementDeliveryControlUnavailableException;
+use Source\Advertisement\Advertisement\Domain\Exception\AdvertisementUpdateUnavailableException;
 use Source\Advertisement\Advertisement\Domain\Exception\InvalidAdvertisementChangeRequestException;
 use Source\Advertisement\Advertisement\Domain\ValueObject\AdvertisementIdentifier;
 use Source\Advertisement\Advertisement\Domain\ValueObject\AdvertisementStatus;
@@ -55,6 +56,17 @@ class Advertisement
     public function status(): AdvertisementStatus
     {
         return $this->status;
+    }
+
+    /** @throws AdvertisementUpdateUnavailableException */
+    public function updateUnpublished(Creative $creative, AdvertisementTerms $terms): void
+    {
+        if ($this->status !== AdvertisementStatus::UNPUBLISHED) {
+            throw new AdvertisementUpdateUnavailableException();
+        }
+
+        $this->creative = $creative;
+        $this->terms = $terms;
     }
 
     /** @throws AdvertisementDeliveryControlUnavailableException */

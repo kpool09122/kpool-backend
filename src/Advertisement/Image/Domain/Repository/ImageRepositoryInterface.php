@@ -12,6 +12,12 @@ interface ImageRepositoryInterface
 {
     public function findById(ImageIdentifier $identifier): ?Image;
 
+    /**
+     * @param list<ImageIdentifier> $imageIdentifiers
+     * @return array<string, Image>
+     */
+    public function findByIds(array $imageIdentifiers): array;
+
     public function save(Image $image): void;
 
     public function delete(Image $image): void;

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 return [
+    'advertisement_update_unavailable' => '只有沒有待審核申請的未發布廣告才能直接更新。',
     'advertisement_not_found' => '找不到指定的廣告。',
     'invalid_advertisement_identifier' => '廣告識別碼無效。',
     'invalid_advertisement_list_query' => '廣告列表查詢條件無效。',

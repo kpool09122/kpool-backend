@@ -9,6 +9,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Source\Advertisement\Advertisement\Domain\Entity\Advertisement;
 use Source\Advertisement\Advertisement\Domain\Exception\AdvertisementDeliveryControlUnavailableException;
+use Source\Advertisement\Advertisement\Domain\Exception\AdvertisementUpdateUnavailableException;
 use Source\Advertisement\Advertisement\Domain\Exception\InvalidAdvertisementChangeRequestException;
 use Source\Advertisement\Advertisement\Domain\ValueObject\AdvertisementIdentifier;
 use Source\Advertisement\Advertisement\Domain\ValueObject\AdvertisementStatus;
@@ -20,6 +21,37 @@ use Tests\Advertisement\Support\AdvertisementFixture as Fixture;
 
 class AdvertisementTest extends TestCase
 {
+    public function testUpdatesUnpublishedValuesWithoutChangingIdentityOrStatus(): void
+    {
+        $advertisement = $this->advertisement(AdvertisementStatus::UNPUBLISHED);
+        $id = $advertisement->advertisementIdentifier();
+        $account = $advertisement->accountIdentifier();
+        $wiki = $advertisement->wikiIdentifier();
+        $creative = Fixture::creative(2);
+        $terms = Fixture::terms(30);
+        $advertisement->updateUnpublished($creative, $terms);
+        self::assertSame($creative, $advertisement->creative());
+        self::assertSame($terms, $advertisement->terms());
+        self::assertSame($id, $advertisement->advertisementIdentifier());
+        self::assertSame($account, $advertisement->accountIdentifier());
+        self::assertSame($wiki, $advertisement->wikiIdentifier());
+        self::assertSame(AdvertisementStatus::UNPUBLISHED, $advertisement->status());
+    }
+
+    #[DataProvider('advertisementStatuses')]
+    public function testDirectUpdateRejectsApprovedAdvertisementsWithoutMutation(AdvertisementStatus $status): void
+    {
+        $advertisement = $this->advertisement($status);
+        $snapshot = clone $advertisement;
+
+        try {
+            $advertisement->updateUnpublished(Fixture::creative(2), Fixture::terms(30));
+            self::fail('Approved advertisements cannot be directly updated.');
+        } catch (AdvertisementUpdateUnavailableException) {
+            self::assertEquals($snapshot, $advertisement);
+        }
+    }
+
     public function testUnpublishedCannotBeActivatedByStopOrResume(): void
     {
         $advertisement = $this->advertisement(AdvertisementStatus::UNPUBLISHED);
