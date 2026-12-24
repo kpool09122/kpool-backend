@@ -10,6 +10,7 @@ return [
     'invalid_advertisement_list_query' => '광고 목록 조회 조건이 올바르지 않습니다.',
     'advertisement_wiki_not_found' => '광고를 게재할 Wiki를 찾을 수 없습니다.',
     'invalid_advertisement' => '광고 입력 내용이 올바르지 않습니다.',
+    'advertisement_image_in_use' => '광고 또는 광고 신청에서 사용 중인 이미지는 삭제할 수 없습니다.',
     'advertisement_image_not_found' => '광고 이미지를 찾을 수 없습니다.',
     'invalid_advertisement_image_identifier' => '이미지 식별자가 올바르지 않습니다.',
     'invalid_advertisement_image_list_query' => '광고 이미지 목록 조회 조건이 올바르지 않습니다.',

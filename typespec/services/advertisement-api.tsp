@@ -179,8 +179,8 @@ interface ImageOperations {
   @route("/images/{imageIdentifier}")
   @useAuth(SessionCookieAuth)
   @delete
-  @doc("Delete an image in the effective corporation Account. Requires active direct membership, active Advertisement Principal and fresh image_delete permission (initially Administrator only, not Owners/Default alone). Foreign or absent images return 404; insufficient permission returns 403. After DB commit the image is unavailable from listing and preview. WebP deletion is attempted after commit; storage failure is reported and the API still returns 204.")
-  deleteImage(@path imageIdentifier: Uuid): DeleteImageResponse | UnauthorizedProblemResponse | ForbiddenProblemResponse | NotFoundProblemResponse | UnprocessableEntityProblemResponse | CsrfTokenMismatchProblemResponse | TooManyRequestsProblemResponse | InternalServerErrorProblemResponse | ServiceUnavailableProblemResponse;
+  @doc("Delete an image in the effective corporation Account. Requires active direct membership, active Advertisement Principal and fresh image_delete permission (initially Administrator only, not Owners/Default alone). Foreign or absent images return 404; insufficient permission returns 403. If an advertisement or advertisement request references the image as its desktop or mobile image, returns 409 without deleting the image. After DB commit the image is unavailable from listing and preview. WebP deletion is attempted after commit; storage failure is reported and the API still returns 204.")
+  deleteImage(@path imageIdentifier: Uuid): DeleteImageResponse | UnauthorizedProblemResponse | ForbiddenProblemResponse | NotFoundProblemResponse | ConflictProblemResponse | UnprocessableEntityProblemResponse | CsrfTokenMismatchProblemResponse | TooManyRequestsProblemResponse | InternalServerErrorProblemResponse | ServiceUnavailableProblemResponse;
 
   @route("/images")
   @useAuth(SessionCookieAuth)

@@ -10,6 +10,7 @@ return [
     'invalid_advertisement_list_query' => '广告列表查询条件无效。',
     'advertisement_wiki_not_found' => '未找到投放目标Wiki。',
     'invalid_advertisement' => '广告输入内容无效。',
+    'advertisement_image_in_use' => '此图片正在被广告或广告申请使用，无法删除。',
     'advertisement_image_not_found' => '未找到广告图片。',
     'invalid_advertisement_image_identifier' => '图片标识符无效。',
     'invalid_advertisement_image_list_query' => '广告图片列表的查询参数无效。',

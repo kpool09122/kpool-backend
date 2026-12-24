@@ -7,6 +7,7 @@ namespace Application\Http\Action\Advertisement\Image\Command\DeleteImage;
 use Application\Http\Context\AccountContext;
 use Application\Http\Context\ActorContext;
 use Application\Http\Context\AdvertisementContext;
+use Application\Http\Exceptions\ConflictHttpException;
 use Application\Http\Exceptions\ForbiddenHttpException;
 use Application\Http\Exceptions\InternalServerErrorHttpException;
 use Application\Http\Exceptions\NotFoundHttpException;
@@ -17,6 +18,7 @@ use Psr\Log\LoggerInterface;
 use Source\Advertisement\Image\Application\Exception\ImageNotFoundException;
 use Source\Advertisement\Image\Application\UseCase\Command\DeleteImage\DeleteImageInput;
 use Source\Advertisement\Image\Application\UseCase\Command\DeleteImage\DeleteImageInterface;
+use Source\Advertisement\Image\Domain\Exception\ImageInUseException;
 use Source\Advertisement\Image\Domain\ValueObject\ImageIdentifier;
 use Source\Advertisement\Shared\Domain\Exception\UnauthorizedException;
 use Symfony\Component\HttpFoundation\Response;
@@ -40,6 +42,8 @@ readonly class DeleteImageAction
             try {
                 $input = new DeleteImageInput($this->accountContext->principal()->accountIdentifier(), $this->advertisementContext->principalIdentifier, new ImageIdentifier($imageIdentifier));
                 DB::transaction(fn () => $this->deleteImage->process($input));
+            } catch (ImageInUseException $e) {
+                throw new ConflictHttpException(detail: error_message('advertisement_image_in_use', $this->actorContext->language->value), previous: $e);
             } catch (ImageNotFoundException $e) {
                 throw new NotFoundHttpException(detail: error_message('advertisement_image_not_found', $this->actorContext->language->value), previous: $e);
             } catch (InvalidArgumentException $e) {
@@ -47,7 +51,7 @@ readonly class DeleteImageAction
             } catch (UnauthorizedException $e) {
                 throw new ForbiddenHttpException(detail: error_message('unauthorized', $this->actorContext->language->value), previous: $e);
             }
-        } catch (ForbiddenHttpException|NotFoundHttpException|UnprocessableEntityHttpException $e) {
+        } catch (ConflictHttpException|ForbiddenHttpException|NotFoundHttpException|UnprocessableEntityHttpException $e) {
             $this->logger->error((string) $e);
 
             return response()->json($e->toProblemDetails(), $e->getHttpStatus());

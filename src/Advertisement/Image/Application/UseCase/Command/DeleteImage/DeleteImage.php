@@ -6,6 +6,7 @@ namespace Source\Advertisement\Image\Application\UseCase\Command\DeleteImage;
 
 use Source\Advertisement\Image\Application\Exception\ImageNotFoundException;
 use Source\Advertisement\Image\Application\Service\ImageStorageServiceInterface;
+use Source\Advertisement\Image\Domain\Exception\ImageInUseException;
 use Source\Advertisement\Image\Domain\Repository\ImageRepositoryInterface;
 use Source\Advertisement\Principal\Application\Service\AccountMembershipServiceInterface;
 use Source\Advertisement\Principal\Domain\Repository\PrincipalRepositoryInterface;
@@ -26,8 +27,11 @@ readonly class DeleteImage implements DeleteImageInterface
     ) {
     }
 
-    /** @throws UnauthorizedException
-     * @throws ImageNotFoundException */
+    /**
+     * @throws UnauthorizedException
+     * @throws ImageNotFoundException
+     * @throws ImageInUseException
+     */
     public function process(DeleteImageInputPort $input): void
     {
         $principal = $this->principalRepository->findById($input->principalIdentifier());
@@ -37,6 +41,9 @@ readonly class DeleteImage implements DeleteImageInterface
         $image = $this->imageRepository->findById($input->imageIdentifier());
         if ($image === null || (string) $image->accountIdentifier() !== (string) $input->accountIdentifier()) {
             throw new ImageNotFoundException();
+        }
+        if ($this->imageRepository->isReferenced($image)) {
+            throw new ImageInUseException();
         }
         $this->imageRepository->delete($image);
         $this->imageStorageService->delete($image->imagePath());

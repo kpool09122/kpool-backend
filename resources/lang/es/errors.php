@@ -10,6 +10,7 @@ return [
     'invalid_advertisement_list_query' => 'La consulta de la lista de anuncios no es válida.',
     'advertisement_wiki_not_found' => 'No se encontró el Wiki de destino.',
     'invalid_advertisement' => 'Los datos del anuncio no son válidos.',
+    'advertisement_image_in_use' => 'No se puede eliminar esta imagen porque se utiliza en un anuncio o en una solicitud de anuncio.',
     'advertisement_image_not_found' => 'No se encontró la imagen publicitaria.',
     'invalid_advertisement_image_identifier' => 'El identificador de imagen no es válido.',
     'invalid_advertisement_image_list_query' => 'Los parámetros de la lista de imágenes publicitarias no son válidos.',

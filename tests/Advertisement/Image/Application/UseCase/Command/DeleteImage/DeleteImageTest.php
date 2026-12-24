@@ -8,7 +8,14 @@ use DateTimeImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\TestWith;
 use RuntimeException;
+use Source\Advertisement\Advertisement\Domain\Entity\Advertisement;
+use Source\Advertisement\Advertisement\Domain\Repository\AdvertisementRepositoryInterface;
+use Source\Advertisement\Advertisement\Domain\ValueObject\AdvertisementIdentifier;
+use Source\Advertisement\Advertisement\Domain\ValueObject\AdvertisementStatus;
+use Source\Advertisement\AdvertisementRequest\Domain\Factory\AdvertisementRequestFactoryInterface;
+use Source\Advertisement\AdvertisementRequest\Domain\Repository\AdvertisementRequestRepositoryInterface;
 use Source\Advertisement\Image\Application\Exception\ImageNotFoundException;
 use Source\Advertisement\Image\Application\Service\ImageStorageServiceInterface;
 use Source\Advertisement\Image\Application\UseCase\Command\DeleteImage\DeleteImageInput;
@@ -21,6 +28,7 @@ use Source\Advertisement\Image\Application\UseCase\Query\GetImage\GetImageInterf
 use Source\Advertisement\Image\Application\UseCase\Query\ListImages\ListImagesInput;
 use Source\Advertisement\Image\Application\UseCase\Query\ListImages\ListImagesInterface;
 use Source\Advertisement\Image\Domain\Entity\Image;
+use Source\Advertisement\Image\Domain\Exception\ImageInUseException;
 use Source\Advertisement\Image\Domain\Repository\ImageRepositoryInterface;
 use Source\Advertisement\Image\Domain\ValueObject\ImageIdentifier;
 use Source\Advertisement\Principal\Application\UseCase\Query\GetCurrentPrincipal\GetCurrentPrincipalInput;
@@ -31,7 +39,10 @@ use Source\Advertisement\Shared\Domain\Exception\UnauthorizedException;
 use Source\Shared\Domain\Support\TypedValue;
 use Source\Shared\Domain\ValueObject\IdentityIdentifier;
 use Source\Shared\Domain\ValueObject\ImagePath;
+use Source\Shared\Domain\ValueObject\WikiIdentifier;
 use Tests\Helper\AdvertisementImageTestData;
+use Tests\Helper\AdvertisementPersistenceTestData as Fixture;
+use Tests\Helper\CreateWiki;
 use Tests\Helper\StrTestHelper;
 use Tests\TestCase;
 
@@ -118,6 +129,45 @@ class DeleteImageTest extends TestCase
         DB::table('advertisement_policies')->where('name', 'IMAGE_DELETE')->update(['statements' => json_encode([['effect' => 'deny', 'actions' => ['image_delete'], 'resource_types' => ['image'], 'condition' => null]], JSON_THROW_ON_ERROR)]);
         $this->expectException(UnauthorizedException::class);
         $useCase->process(new DeleteImageInput($data->account, $data->principal, $image));
+    }
+
+    #[TestWith([false, false], 'advertisement desktop')]
+    #[TestWith([false, true], 'advertisement mobile')]
+    #[TestWith([true, false], 'advertisement request desktop')]
+    #[TestWith([true, true], 'advertisement request mobile')]
+    public function testRejectsDeletionOfReferencedImage(bool $isRequest, bool $isMobile): void
+    {
+        $data = AdvertisementImageTestData::create();
+        $wiki = new WikiIdentifier(StrTestHelper::generateUuid());
+        CreateWiki::create((string) $wiki, 'talent', ['slug' => 'delete-image-' . $wiki]);
+        $fixture = new Fixture($data->account, $data->principal, $wiki);
+        $image = $fixture->image();
+        $other = $fixture->image();
+        $imageRepository = $this->app()->make(ImageRepositoryInterface::class);
+        $imageRepository->save($image);
+        $imageRepository->save($other);
+
+        $creative = $isMobile ? Fixture::creative($other, $image) : Fixture::creative($image, $other);
+        if ($isRequest) {
+            $request = $this->app()->make(AdvertisementRequestFactoryInterface::class)
+                ->create($data->account, $data->principal, $wiki, $creative, Fixture::terms(), Fixture::at());
+            $this->app()->make(AdvertisementRequestRepositoryInterface::class)->save($request);
+        } else {
+            $advertisement = new Advertisement(new AdvertisementIdentifier(StrTestHelper::generateUuid()), $data->account, $wiki, $creative, Fixture::terms(), AdvertisementStatus::UNPUBLISHED);
+            $this->app()->make(AdvertisementRepositoryInterface::class)->save($advertisement);
+        }
+
+        $imageStorageService = $this->createMock(ImageStorageServiceInterface::class);
+        $imageStorageService->expects(self::never())->method('delete');
+        $this->app()->instance(ImageStorageServiceInterface::class, $imageStorageService);
+        $input = new DeleteImageInput($data->account, $data->principal, $image->imageIdentifier());
+
+        try {
+            DB::transaction(fn () => $this->app()->make(DeleteImageInterface::class)->process($input));
+            self::fail('Referenced images must not be deleted.');
+        } catch (ImageInUseException) {
+            self::assertEquals($image, $imageRepository->findById($image->imageIdentifier()));
+        }
     }
 
     public function testLateFailureRollsBackImageDeletion(): void

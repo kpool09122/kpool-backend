@@ -10,6 +10,7 @@ return [
     'invalid_advertisement_list_query' => '広告一覧の検索条件が不正です。',
     'advertisement_wiki_not_found' => '掲載先のWikiが見つかりません。',
     'invalid_advertisement' => '広告の入力内容が不正です。',
+    'advertisement_image_in_use' => '広告または広告申請で使用されているため、この画像は削除できません。',
     'advertisement_image_not_found' => '広告画像が見つかりません。',
     'invalid_advertisement_image_identifier' => '画像識別子が不正です。',
     'invalid_advertisement_image_list_query' => '広告画像一覧の取得条件が不正です。',

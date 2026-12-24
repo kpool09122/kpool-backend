@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Source\Advertisement\Image\Infrastructure\Repository;
 
+use Application\Models\Advertisement\Advertisement as AdvertisementModel;
+use Application\Models\Advertisement\AdvertisementRequest as AdvertisementRequestModel;
 use Application\Models\Advertisement\Image as ImageModel;
 use Source\Advertisement\Image\Domain\Entity\Image;
 use Source\Advertisement\Image\Domain\Repository\ImageRepositoryInterface;
@@ -54,6 +56,21 @@ class ImageRepository implements ImageRepositoryInterface
         return ImageModel::query()->where('account_id', (string) $accountIdentifier)
             ->orderByDesc('uploaded_at')->orderByDesc('id')->get()
             ->map(fn (ImageModel $model): Image => $this->toEntity($model))->all();
+    }
+
+    public function isReferenced(Image $image): bool
+    {
+        $accountIdentifier = (string) $image->accountIdentifier();
+        $imageIdentifier = (string) $image->imageIdentifier();
+
+        return AdvertisementModel::query()
+            ->where('account_id', $accountIdentifier)
+            ->whereAny(['image_id', 'mobile_image_id'], '=', $imageIdentifier)
+            ->exists()
+            || AdvertisementRequestModel::query()
+                ->where('account_id', $accountIdentifier)
+                ->whereAny(['image_id', 'mobile_image_id'], '=', $imageIdentifier)
+                ->exists();
     }
 
     public function delete(Image $image): void
