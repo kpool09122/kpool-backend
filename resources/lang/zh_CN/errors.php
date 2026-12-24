@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 return [
+    'advertisement_deletion_unavailable' => '只能删除未被申请引用的未发布广告。',
     'advertisement_update_unavailable' => '只有没有待审核申请的未发布广告才能直接更新。',
     'advertisement_not_found' => '未找到指定的广告。',
     'invalid_advertisement_identifier' => '广告标识符无效。',

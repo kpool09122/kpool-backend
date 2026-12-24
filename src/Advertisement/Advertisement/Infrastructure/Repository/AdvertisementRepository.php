@@ -55,4 +55,9 @@ class AdvertisementRepository implements AdvertisementRepositoryInterface
             'status' => $advertisement->status()->value,
         ]);
     }
+
+    public function delete(Advertisement $advertisement): void
+    {
+        AdvertisementModel::query()->whereKey((string) $advertisement->advertisementIdentifier())->delete();
+    }
 }

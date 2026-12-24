@@ -24,7 +24,7 @@ model PrincipalConditionClause {
 
 model PrincipalPolicyStatement {
   effect: "allow" | "deny";
-  actions: ("principal_group_read" | "principal_group_manage" | "image_read" | "image_upload" | "image_delete" | "advertisement_create" | "advertisement_read" | "advertisement_update")[];
+  actions: ("principal_group_read" | "principal_group_manage" | "image_read" | "image_upload" | "image_delete" | "advertisement_create" | "advertisement_read" | "advertisement_update" | "advertisement_delete")[];
   resourceTypes: ("principal_group" | "image" | "advertisement")[];
   condition: { clauses: PrincipalConditionClause[] } | null;
 }
@@ -55,7 +55,7 @@ interface ActivationOperations {
   @route("/activation")
   @useAuth(SessionCookieAuth)
   @post
-  @doc("Explicitly enable Advertisement for the original authenticated identity and current effective Account. No identity or account input is accepted. Requires an active corporation Account and active direct membership. All members join Default with General; Account Owners also join Owners with Owner and Administrator with Administrator (image read/upload/delete and advertisement create/read/update). All activations prepare the Administrator group but do not add general members to it. Duplicate enrollment returns 409 without restoring status or permissions. Does not register an advertiser, review documents, register cards or authorize ad publication.")
+  @doc("Explicitly enable Advertisement for the original authenticated identity and current effective Account. No identity or account input is accepted. Requires an active corporation Account and active direct membership. All members join Default with General; Account Owners also join Owners with Owner and Administrator with Administrator (image read/upload/delete and advertisement create/read/update/delete). All activations prepare the Administrator group but do not add general members to it. Duplicate enrollment returns 409 without restoring status or permissions. Does not register an advertiser, review documents, register cards or authorize ad publication.")
   activateAdvertisement(): ActivateAdvertisementResponse | UnauthorizedProblemResponse | ForbiddenProblemResponse | ConflictProblemResponse | CsrfTokenMismatchProblemResponse | TooManyRequestsProblemResponse | InternalServerErrorProblemResponse | ServiceUnavailableProblemResponse;
 }
 
@@ -273,7 +273,16 @@ model ListAdvertisementsResponse {
     nextCursor: string | null;
   };
 }
+model DeleteAdvertisementResponse {
+  @statusCode statusCode: 204;
+}
 interface AdvertisementOperations {
+  @route("/advertisements/{advertisementIdentifier}")
+  @useAuth(SessionCookieAuth)
+  @delete
+  @doc("Delete an unpublished advertisement with no request references in the server-resolved corporation Account. Requires active direct membership, active Advertisement Principal and fresh advertisement_delete permission (initially Administrator only). Does not require advertisement_read or image_delete. Returns 204 with no body; permission failure returns 403 before target lookup; absent or foreign advertisements return 404; active/stopped advertisements or references from any request status return 409. Deletes only the advertisement record, preserving desktop/mobile image materials and all request history. The deleted advertisement disappears from listing and detail. Existing request foreign keys remain restrictive.")
+  deleteAdvertisement(@path advertisementIdentifier: Uuid): DeleteAdvertisementResponse | UnauthorizedProblemResponse | ForbiddenProblemResponse | NotFoundProblemResponse | ConflictProblemResponse | UnprocessableEntityProblemResponse | CsrfTokenMismatchProblemResponse | TooManyRequestsProblemResponse | InternalServerErrorProblemResponse | ServiceUnavailableProblemResponse;
+
   @route("/advertisements/{advertisementIdentifier}")
   @useAuth(SessionCookieAuth)
   @patch

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 return [
+    'advertisement_deletion_unavailable' => '신청에서 참조하지 않는 미공개 광고만 삭제할 수 있습니다.',
     'advertisement_update_unavailable' => '심사 중인 신청이 없는 미공개 광고만 직접 수정할 수 있습니다.',
     'advertisement_not_found' => '광고를 찾을 수 없습니다.',
     'invalid_advertisement_identifier' => '광고 식별자가 올바르지 않습니다.',

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 return [
+    'advertisement_deletion_unavailable' => 'Solo se pueden eliminar los anuncios no publicados sin solicitudes asociadas.',
     'advertisement_update_unavailable' => 'Solo se pueden actualizar directamente los anuncios no publicados sin una revisión pendiente.',
     'advertisement_not_found' => 'No se encontró el anuncio.',
     'invalid_advertisement_identifier' => 'El identificador del anuncio no es válido.',
