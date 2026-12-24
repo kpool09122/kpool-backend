@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace Source\Advertisement\Advertisement\Domain\ValueObject;
 
 use DateTimeImmutable;
-use InvalidArgumentException;
+use Source\Advertisement\Advertisement\Domain\Exception\AdvertisementInputViolation;
+use Source\Advertisement\Advertisement\Domain\Exception\InvalidAdvertisementInputException;
 
 readonly class ContractPeriod
 {
@@ -20,8 +21,18 @@ readonly class ContractPeriod
             (int) $nextMonth->format('m'),
             min((int) $startsAt->format('d'), (int) $nextMonth->format('t')),
         );
-        if ($endsAt <= $startsAt || $endsAt > $maximum) {
-            throw new InvalidArgumentException('Contract period must be positive and at most one calendar month.');
+        if ($endsAt <= $startsAt) {
+            throw new InvalidAdvertisementInputException(AdvertisementInputViolation::END_NOT_AFTER_START);
+        }
+        if ($endsAt > $maximum) {
+            throw new InvalidAdvertisementInputException(AdvertisementInputViolation::PERIOD_TOO_LONG);
+        }
+    }
+
+    public function ensureStartIsNotInPast(DateTimeImmutable $now): void
+    {
+        if ($this->startsAt < $now) {
+            throw new InvalidAdvertisementInputException(AdvertisementInputViolation::START_IN_PAST);
         }
     }
 

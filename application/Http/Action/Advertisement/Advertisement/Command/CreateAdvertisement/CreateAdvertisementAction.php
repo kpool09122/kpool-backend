@@ -21,6 +21,7 @@ use Source\Advertisement\Advertisement\Application\Exception\WikiNotFoundExcepti
 use Source\Advertisement\Advertisement\Application\UseCase\Command\CreateAdvertisement\CreateAdvertisementInput;
 use Source\Advertisement\Advertisement\Application\UseCase\Command\CreateAdvertisement\CreateAdvertisementInterface;
 use Source\Advertisement\Advertisement\Application\UseCase\Command\CreateAdvertisement\CreateAdvertisementOutput;
+use Source\Advertisement\Advertisement\Domain\Exception\InvalidAdvertisementInputException;
 use Source\Advertisement\Advertisement\Domain\ValueObject\AdvertisementTerms;
 use Source\Advertisement\Advertisement\Domain\ValueObject\ContractPeriod;
 use Source\Advertisement\Advertisement\Domain\ValueObject\Creative;
@@ -72,6 +73,8 @@ readonly class CreateAdvertisementAction
                 throw new NotFoundHttpException(detail: error_message('advertisement_image_not_found', $this->actorContext->language->value), previous: $e);
             } catch (WikiNotFoundException $e) {
                 throw new NotFoundHttpException(detail: error_message('advertisement_wiki_not_found', $this->actorContext->language->value), previous: $e);
+            } catch (InvalidAdvertisementInputException $e) {
+                throw new UnprocessableEntityHttpException(detail: error_message('advertisement_input_' . $e->violation->value, $this->actorContext->language->value), previous: $e);
             } catch (InvalidArgumentException $e) {
                 throw new UnprocessableEntityHttpException(detail: error_message('invalid_advertisement', $this->actorContext->language->value), previous: $e);
             } catch (UnauthorizedException $e) {

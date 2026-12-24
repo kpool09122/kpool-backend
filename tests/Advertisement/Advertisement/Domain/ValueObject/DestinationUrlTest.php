@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Advertisement\Advertisement\Domain\ValueObject;
 
-use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Source\Advertisement\Advertisement\Domain\Exception\AdvertisementInputViolation;
+use Source\Advertisement\Advertisement\Domain\Exception\InvalidAdvertisementInputException;
 use Source\Advertisement\Advertisement\Domain\ValueObject\DestinationUrl;
 
 class DestinationUrlTest extends TestCase
@@ -20,7 +21,7 @@ class DestinationUrlTest extends TestCase
     #[DataProvider('invalidUrls')]
     public function testRejectsInvalidUrl(string $url): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionObject(new InvalidAdvertisementInputException(AdvertisementInputViolation::INVALID_DESTINATION_URL));
         new DestinationUrl($url);
     }
 

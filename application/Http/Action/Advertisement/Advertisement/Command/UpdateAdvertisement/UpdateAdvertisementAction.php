@@ -23,6 +23,7 @@ use Source\Advertisement\Advertisement\Application\UseCase\Command\UpdateAdverti
 use Source\Advertisement\Advertisement\Application\UseCase\Command\UpdateAdvertisement\UpdateAdvertisementInterface;
 use Source\Advertisement\Advertisement\Application\UseCase\Command\UpdateAdvertisement\UpdateAdvertisementOutput;
 use Source\Advertisement\Advertisement\Domain\Exception\AdvertisementUpdateUnavailableException;
+use Source\Advertisement\Advertisement\Domain\Exception\InvalidAdvertisementInputException;
 use Source\Advertisement\Advertisement\Domain\ValueObject\AdvertisementIdentifier;
 use Source\Advertisement\Advertisement\Domain\ValueObject\AdvertisementTerms;
 use Source\Advertisement\Advertisement\Domain\ValueObject\ContractPeriod;
@@ -76,6 +77,8 @@ readonly class UpdateAdvertisementAction
                 throw new NotFoundHttpException(detail: error_message('advertisement_image_not_found', $this->actorContext->language->value), previous: $e);
             } catch (AdvertisementUpdateUnavailableException $e) {
                 throw new ConflictHttpException(detail: error_message('advertisement_update_unavailable', $this->actorContext->language->value), previous: $e);
+            } catch (InvalidAdvertisementInputException $e) {
+                throw new UnprocessableEntityHttpException(detail: error_message('advertisement_input_' . $e->violation->value, $this->actorContext->language->value), previous: $e);
             } catch (InvalidArgumentException $e) {
                 throw new UnprocessableEntityHttpException(detail: error_message('invalid_advertisement', $this->actorContext->language->value), previous: $e);
             } catch (UnauthorizedException $e) {

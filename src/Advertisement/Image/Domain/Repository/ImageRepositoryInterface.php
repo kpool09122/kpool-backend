@@ -20,6 +20,8 @@ interface ImageRepositoryInterface
 
     public function save(Image $image): void;
 
+    public function isReferenced(Image $image): bool;
+
     public function delete(Image $image): void;
 
     /** @return Image[] */

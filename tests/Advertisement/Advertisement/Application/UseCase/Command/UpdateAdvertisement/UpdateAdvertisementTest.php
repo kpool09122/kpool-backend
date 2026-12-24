@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Advertisement\Advertisement\Application\UseCase\Command\UpdateAdvertisement;
 
 use DateTimeImmutable;
+use DateTimeZone;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\Group;
@@ -15,7 +16,9 @@ use Source\Advertisement\Advertisement\Application\UseCase\Command\UpdateAdverti
 use Source\Advertisement\Advertisement\Application\UseCase\Command\UpdateAdvertisement\UpdateAdvertisementInterface;
 use Source\Advertisement\Advertisement\Application\UseCase\Command\UpdateAdvertisement\UpdateAdvertisementOutput;
 use Source\Advertisement\Advertisement\Domain\Entity\Advertisement;
+use Source\Advertisement\Advertisement\Domain\Exception\AdvertisementInputViolation;
 use Source\Advertisement\Advertisement\Domain\Exception\AdvertisementUpdateUnavailableException;
+use Source\Advertisement\Advertisement\Domain\Exception\InvalidAdvertisementInputException;
 use Source\Advertisement\Advertisement\Domain\Repository\AdvertisementRepositoryInterface;
 use Source\Advertisement\Advertisement\Domain\ValueObject\AdvertisementIdentifier;
 use Source\Advertisement\Advertisement\Domain\ValueObject\AdvertisementStatus;
@@ -60,7 +63,8 @@ class UpdateAdvertisementTest extends TestCase
         $this->saveImage($data, 3);
         $output = new UpdateAdvertisementOutput();
         $creative = new Creative(new ImageIdentifier(Fixture::id(2)), new DestinationUrl('https://example.com/2'), new ImageIdentifier(Fixture::id(3)));
-        $terms = new AdvertisementTerms(new Money(30, Currency::USD), new ContractPeriod(new DateTimeImmutable('2027-03-01'), new DateTimeImmutable('2027-03-20')), new Money(1234, Currency::USD), false);
+        $startsAt = new DateTimeImmutable('tomorrow', new DateTimeZone('UTC'));
+        $terms = new AdvertisementTerms(new Money(30, Currency::USD), new ContractPeriod($startsAt, $startsAt->modify('+19 days')), new Money(1234, Currency::USD), false);
         $input = new UpdateAdvertisementInput($data->account, $data->principal, $advertisement->advertisementIdentifier(), $creative, $terms);
         DB::flushQueryLog();
         DB::enableQueryLog();
@@ -83,6 +87,30 @@ class UpdateAdvertisementTest extends TestCase
         self::assertEquals($stored, $output->advertisement());
         $this->assertDatabaseCount('advertisements', 1);
         $this->assertDatabaseCount('advertisement_requests', 0);
+    }
+
+    public function testPastStartCanBeRetainedButCannotBeChangedToAnotherPastStart(): void
+    {
+        $data = AdvertisementImageTestData::create();
+        $startsAt = new DateTimeImmutable('yesterday', new DateTimeZone('UTC'));
+        $advertisement = $this->saveAdvertisement($data, terms: Fixture::terms(startsAt: $startsAt));
+        $identifier = $advertisement->advertisementIdentifier();
+        $useCase = $this->app()->make(UpdateAdvertisementInterface::class);
+        $output = new UpdateAdvertisementOutput();
+        $unchangedStart = Fixture::terms(30, $startsAt);
+        $useCase->process(new UpdateAdvertisementInput($data->account, $data->principal, $identifier, $advertisement->creative(), $unchangedStart), $output);
+        self::assertSame(30, $output->toArray()['cpc']);
+
+        $otherPastStart = Fixture::terms(40, $startsAt->modify('-1 day'));
+
+        try {
+            $useCase->process(new UpdateAdvertisementInput($data->account, $data->principal, $identifier, $advertisement->creative(), $otherPastStart), new UpdateAdvertisementOutput());
+            self::fail('Changing the start to a past date must be rejected.');
+        } catch (InvalidAdvertisementInputException $e) {
+            self::assertSame(AdvertisementInputViolation::START_IN_PAST, $e->violation);
+            $stored = $this->app()->make(AdvertisementRepositoryInterface::class)->findById($identifier);
+            self::assertEquals($unchangedStart, $stored?->terms());
+        }
     }
 
     public function testPendingReviewAndApprovedStatesRejectWithoutChangingPersistedValues(): void
@@ -285,12 +313,12 @@ class UpdateAdvertisementTest extends TestCase
         $this->app()->make(ImageRepositoryInterface::class)->save(new Image(new ImageIdentifier(Fixture::id($number)), $data->account, new ImagePath('images/ad-' . $number . '.webp'), $data->principal, new DateTimeImmutable()));
     }
 
-    private function saveAdvertisement(AdvertisementImageTestData $data, AdvertisementStatus $status = AdvertisementStatus::UNPUBLISHED): Advertisement
+    private function saveAdvertisement(AdvertisementImageTestData $data, AdvertisementStatus $status = AdvertisementStatus::UNPUBLISHED, ?AdvertisementTerms $terms = null): Advertisement
     {
         $wiki = new WikiIdentifier(StrTestHelper::generateUuid());
         CreateWiki::create((string) $wiki, 'talent', ['slug' => 'update-' . $wiki]);
         $this->saveImage($data);
-        $advertisement = new Advertisement(new AdvertisementIdentifier(StrTestHelper::generateUuid()), $data->account, $wiki, Fixture::creative(), Fixture::terms(), $status);
+        $advertisement = new Advertisement(new AdvertisementIdentifier(StrTestHelper::generateUuid()), $data->account, $wiki, Fixture::creative(), $terms ?? Fixture::terms(), $status);
         $this->app()->make(AdvertisementRepositoryInterface::class)->save($advertisement);
 
         return $advertisement;

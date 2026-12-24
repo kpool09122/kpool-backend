@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Advertisement\Advertisement\Application\UseCase\Command\CreateAdvertisement;
 
 use DateTimeImmutable;
+use DateTimeZone;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Group;
 use RuntimeException;
@@ -15,6 +16,8 @@ use Source\Advertisement\Advertisement\Application\UseCase\Command\CreateAdverti
 use Source\Advertisement\Advertisement\Application\UseCase\Query\ListAdvertisements\ListAdvertisementsInput;
 use Source\Advertisement\Advertisement\Application\UseCase\Query\ListAdvertisements\ListAdvertisementsInterface;
 use Source\Advertisement\Advertisement\Application\UseCase\Query\ListAdvertisements\ListAdvertisementsOutput;
+use Source\Advertisement\Advertisement\Domain\Exception\AdvertisementInputViolation;
+use Source\Advertisement\Advertisement\Domain\Exception\InvalidAdvertisementInputException;
 use Source\Advertisement\Advertisement\Domain\Repository\AdvertisementRepositoryInterface;
 use Source\Advertisement\Advertisement\Domain\ValueObject\AdvertisementStatus;
 use Source\Advertisement\Advertisement\Domain\ValueObject\Creative;
@@ -161,6 +164,27 @@ class CreateAdvertisementTest extends TestCase
         }
     }
 
+    public function testRejectsCreationWithPastStart(): void
+    {
+        $data = AdvertisementImageTestData::create();
+        $wiki = new WikiIdentifier(StrTestHelper::generateUuid());
+        CreateWiki::create((string) $wiki, 'talent', ['slug' => 'past-ad-' . $wiki]);
+        $image = new Image(new ImageIdentifier(AdvertisementFixture::id()), $data->account, new ImagePath('ad.webp'), $data->principal, new DateTimeImmutable());
+        $this->app()->make(ImageRepositoryInterface::class)->save($image);
+        $terms = AdvertisementFixture::terms(startsAt: new DateTimeImmutable('yesterday', new DateTimeZone('UTC')));
+        $input = new CreateAdvertisementInput($data->account, $data->principal, $wiki, AdvertisementFixture::creative(), $terms);
+        $output = new CreateAdvertisementOutput();
+
+        try {
+            $this->app()->make(CreateAdvertisementInterface::class)->process($input, $output);
+            self::fail('A new advertisement must not start in the past.');
+        } catch (InvalidAdvertisementInputException $e) {
+            self::assertSame(AdvertisementInputViolation::START_IN_PAST, $e->violation);
+            self::assertNull($output->advertisement());
+            $this->assertDatabaseCount('advertisements', 0);
+        }
+    }
+
     public function testLateFailureRollsBackRealCreation(): void
     {
         $data = AdvertisementImageTestData::create();
@@ -172,7 +196,8 @@ class CreateAdvertisementTest extends TestCase
 
         try {
             DB::transaction(function () use ($data, $wiki, $failure): void {
-                $this->app()->make(CreateAdvertisementInterface::class)->process(new CreateAdvertisementInput($data->account, $data->principal, $wiki, AdvertisementFixture::creative(), AdvertisementFixture::terms()), new CreateAdvertisementOutput());
+                $terms = AdvertisementFixture::terms(startsAt: new DateTimeImmutable('tomorrow', new DateTimeZone('UTC')));
+                $this->app()->make(CreateAdvertisementInterface::class)->process(new CreateAdvertisementInput($data->account, $data->principal, $wiki, AdvertisementFixture::creative(), $terms), new CreateAdvertisementOutput());
                 $this->assertDatabaseCount('advertisements', 1);
 
                 throw $failure;
@@ -195,7 +220,8 @@ class CreateAdvertisementTest extends TestCase
         $imageRepository->save($image);
         $imageRepository->save($mobileImage);
         $creative = new Creative($image->imageIdentifier(), AdvertisementFixture::creative()->destinationUrl(), $mobileImage->imageIdentifier());
-        $input = new CreateAdvertisementInput($data->account, $data->principal, $wiki, $creative, AdvertisementFixture::terms());
+        $terms = AdvertisementFixture::terms(startsAt: new DateTimeImmutable('tomorrow', new DateTimeZone('UTC')));
+        $input = new CreateAdvertisementInput($data->account, $data->principal, $wiki, $creative, $terms);
         $output = new CreateAdvertisementOutput();
 
         DB::transaction(fn () => $this->app()->make(CreateAdvertisementInterface::class)->process($input, $output));

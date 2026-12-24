@@ -34,9 +34,13 @@ class AdvertisementFixture
         return new Creative($image, new DestinationUrl('https://example.com/'.$n), $image);
     }
 
-    public static function terms(int $cpc = 20): AdvertisementTerms
+    public static function terms(int $cpc = 20, ?DateTimeImmutable $startsAt = null): AdvertisementTerms
     {
-        return new AdvertisementTerms(new Money($cpc, Currency::USD), new ContractPeriod(new DateTimeImmutable('2026-01-31'), new DateTimeImmutable('2026-02-28')), new Money(10000, Currency::USD), true);
+        $period = $startsAt === null
+            ? new ContractPeriod(new DateTimeImmutable('2026-01-31'), new DateTimeImmutable('2026-02-28'))
+            : new ContractPeriod($startsAt, $startsAt->modify('+20 days'));
+
+        return new AdvertisementTerms(new Money($cpc, Currency::USD), $period, new Money(10000, Currency::USD), true);
     }
 
     public static function request(?AdvertisementIdentifier $target = null, int $account = 1, int $wiki = 1): AdvertisementRequest
