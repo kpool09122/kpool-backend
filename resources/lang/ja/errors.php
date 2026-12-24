@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 return [
+    'advertisement_deletion_unavailable' => '申請から参照されていない未公開広告のみ削除できます。',
     'advertisement_update_unavailable' => '審査中の申請がない未公開広告のみ直接更新できます。',
     'advertisement_not_found' => '指定された広告が見つかりません。',
     'invalid_advertisement_identifier' => '広告識別子が不正です。',

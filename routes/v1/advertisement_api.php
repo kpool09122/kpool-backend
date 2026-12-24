@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Application\Http\Action\Advertisement\Advertisement\Command\CreateAdvertisement\CreateAdvertisementAction;
+use Application\Http\Action\Advertisement\Advertisement\Command\DeleteAdvertisement\DeleteAdvertisementAction;
 use Application\Http\Action\Advertisement\Advertisement\Command\UpdateAdvertisement\UpdateAdvertisementAction;
 use Application\Http\Action\Advertisement\Advertisement\Query\GetAdvertisement\GetAdvertisementAction;
 use Application\Http\Action\Advertisement\Advertisement\Query\ListAdvertisements\ListAdvertisementsAction;
@@ -38,5 +39,6 @@ Route::middleware(['auth.api', 'account.active', 'principal.active', 'resolve.ac
     Route::post('/images', UploadImageAction::class);
     Route::post('/advertisements', CreateAdvertisementAction::class);
     Route::patch('/advertisements/{advertisementIdentifier}', UpdateAdvertisementAction::class)->whereUuid('advertisementIdentifier');
+    Route::delete('/advertisements/{advertisementIdentifier}', DeleteAdvertisementAction::class)->whereUuid('advertisementIdentifier');
     Route::delete('/images/{imageIdentifier}', DeleteImageAction::class)->whereUuid('imageIdentifier');
 });

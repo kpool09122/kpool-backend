@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 return [
+    'advertisement_deletion_unavailable' => 'Only unpublished advertisements without request references can be deleted.',
     'advertisement_update_unavailable' => 'Only unpublished advertisements without a pending review can be updated directly.',
     'advertisement_not_found' => 'The advertisement was not found.',
     'invalid_advertisement_identifier' => 'The advertisement identifier is invalid.',

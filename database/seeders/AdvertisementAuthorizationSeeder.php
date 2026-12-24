@@ -45,7 +45,9 @@ class AdvertisementAuthorizationSeeder extends Seeder
         $this->policyRepository->save(new Policy($advertisementRead, 'ADVERTISEMENT_READ', [new Statement(Effect::ALLOW, [Action::ADVERTISEMENT_READ], [ResourceType::ADVERTISEMENT])], null));
         $advertisementUpdate = new PolicyIdentifier('10080000-0000-7000-8000-000000000001');
         $this->policyRepository->save(new Policy($advertisementUpdate, 'ADVERTISEMENT_UPDATE', [new Statement(Effect::ALLOW, [Action::ADVERTISEMENT_UPDATE], [ResourceType::ADVERTISEMENT])], null));
-        $administrator = new Role(new RoleIdentifier('09940000-0000-7000-8000-000000000003'), Role::ADMINISTRATOR, [$imageRead, $imageUpload, $imageDelete, $advertisementCreate, $advertisementRead, $advertisementUpdate], null);
+        $advertisementDelete = new PolicyIdentifier('10090000-0000-7000-8000-000000000001');
+        $this->policyRepository->save(new Policy($advertisementDelete, 'ADVERTISEMENT_DELETE', [new Statement(Effect::ALLOW, [Action::ADVERTISEMENT_DELETE], [ResourceType::ADVERTISEMENT])], null));
+        $administrator = new Role(new RoleIdentifier('09940000-0000-7000-8000-000000000003'), Role::ADMINISTRATOR, [$imageRead, $imageUpload, $imageDelete, $advertisementCreate, $advertisementRead, $advertisementUpdate, $advertisementDelete], null);
         $this->roleRepository->save($administrator);
         foreach (PrincipalModel::query()->select('account_id')->distinct()->cursor() as $principal) {
             $account = new AccountIdentifier($principal->account_id);

@@ -12,4 +12,6 @@ interface AdvertisementRepositoryInterface
     public function findById(AdvertisementIdentifier $identifier): ?Advertisement;
 
     public function save(Advertisement $advertisement): void;
+
+    public function delete(Advertisement $advertisement): void;
 }
