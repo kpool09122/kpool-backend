@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace Source\Advertisement\Advertisement\Domain\ValueObject;
 
-use InvalidArgumentException;
+use Source\Advertisement\Advertisement\Domain\Exception\AdvertisementInputViolation;
+use Source\Advertisement\Advertisement\Domain\Exception\InvalidAdvertisementInputException;
 use Source\Shared\Domain\ValueObject\Foundation\StringBaseValue;
 
 class DestinationUrl extends StringBaseValue
@@ -21,7 +22,7 @@ class DestinationUrl extends StringBaseValue
             || ! in_array(strtolower((string) parse_url($value, PHP_URL_SCHEME)), ['http', 'https'], true)
             || parse_url($value, PHP_URL_USER) !== null
             || parse_url($value, PHP_URL_PASS) !== null) {
-            throw new InvalidArgumentException('Destination must be an HTTP(S) URL without credentials.');
+            throw new InvalidAdvertisementInputException(AdvertisementInputViolation::INVALID_DESTINATION_URL);
         }
     }
 }

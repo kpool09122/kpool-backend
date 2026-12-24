@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace Source\Advertisement\Advertisement\Domain\ValueObject;
 
-use InvalidArgumentException;
+use Source\Advertisement\Advertisement\Domain\Exception\AdvertisementInputViolation;
+use Source\Advertisement\Advertisement\Domain\Exception\InvalidAdvertisementInputException;
 use Source\Shared\Domain\ValueObject\Currency;
 use Source\Shared\Domain\ValueObject\Money;
 
@@ -16,9 +17,14 @@ readonly class AdvertisementTerms
         private Money $budget,
         private bool $autoRenew,
     ) {
-        if ($cpc->currency() !== Currency::USD || $budget->currency() !== Currency::USD
-            || $cpc->amount() < 20 || $budget->amount() < $cpc->amount()) {
-            throw new InvalidArgumentException('CPC must be at least 20 USD cents and the USD budget must cover CPC.');
+        if ($cpc->currency() !== Currency::USD || $budget->currency() !== Currency::USD) {
+            throw new InvalidAdvertisementInputException(AdvertisementInputViolation::INVALID_CURRENCY);
+        }
+        if ($cpc->amount() < 20) {
+            throw new InvalidAdvertisementInputException(AdvertisementInputViolation::CPC_BELOW_MINIMUM);
+        }
+        if ($budget->amount() < $cpc->amount()) {
+            throw new InvalidAdvertisementInputException(AdvertisementInputViolation::BUDGET_BELOW_CPC);
         }
     }
 

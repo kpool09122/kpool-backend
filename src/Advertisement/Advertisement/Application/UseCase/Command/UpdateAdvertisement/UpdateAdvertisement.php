@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Source\Advertisement\Advertisement\Application\UseCase\Command\UpdateAdvertisement;
 
+use DateTimeImmutable;
 use Source\Advertisement\Advertisement\Application\Exception\AdvertisementNotFoundException;
 use Source\Advertisement\Advertisement\Domain\Exception\AdvertisementUpdateUnavailableException;
+use Source\Advertisement\Advertisement\Domain\Exception\InvalidAdvertisementInputException;
 use Source\Advertisement\Advertisement\Domain\Repository\AdvertisementRepositoryInterface;
 use Source\Advertisement\Advertisement\Domain\ValueObject\AdvertisementStatus;
 use Source\Advertisement\AdvertisementRequest\Domain\Repository\AdvertisementRequestRepositoryInterface;
@@ -36,6 +38,7 @@ readonly class UpdateAdvertisement implements UpdateAdvertisementInterface
      * @throws UnauthorizedException
      * @throws AdvertisementNotFoundException
      * @throws AdvertisementUpdateUnavailableException
+     * @throws InvalidAdvertisementInputException
      * @throws ImageNotFoundException
      */
     public function process(UpdateAdvertisementInputPort $input, UpdateAdvertisementOutputPort $output): void
@@ -64,6 +67,10 @@ readonly class UpdateAdvertisement implements UpdateAdvertisementInterface
             if ($image === null || (string) $image->accountIdentifier() !== (string) $input->accountIdentifier()) {
                 throw new ImageNotFoundException();
             }
+        }
+        $period = $input->terms()->period();
+        if ($period->startsAt() != $advertisement->terms()->period()->startsAt()) {
+            $period->ensureStartIsNotInPast(new DateTimeImmutable());
         }
         $advertisement->updateUnpublished($creative, $input->terms());
         $this->advertisementRepository->save($advertisement);

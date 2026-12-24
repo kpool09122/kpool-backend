@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Source\Advertisement\Advertisement\Application\UseCase\Command\CreateAdvertisement;
 
+use DateTimeImmutable;
 use Source\Advertisement\Advertisement\Application\Exception\WikiNotFoundException;
 use Source\Advertisement\Advertisement\Application\Service\WikiExistenceServiceInterface;
+use Source\Advertisement\Advertisement\Domain\Exception\InvalidAdvertisementInputException;
 use Source\Advertisement\Advertisement\Domain\Factory\AdvertisementFactoryInterface;
 use Source\Advertisement\Advertisement\Domain\Repository\AdvertisementRepositoryInterface;
 use Source\Advertisement\Image\Application\Exception\ImageNotFoundException;
@@ -33,6 +35,7 @@ readonly class CreateAdvertisement implements CreateAdvertisementInterface
 
     /**
      * @throws UnauthorizedException
+     * @throws InvalidAdvertisementInputException
      * @throws ImageNotFoundException
      * @throws WikiNotFoundException
      */
@@ -53,6 +56,7 @@ readonly class CreateAdvertisement implements CreateAdvertisementInterface
         if (! $this->wikiExistenceService->exists($input->wikiIdentifier())) {
             throw new WikiNotFoundException();
         }
+        $input->terms()->period()->ensureStartIsNotInPast(new DateTimeImmutable());
         $advertisement = $this->advertisementFactory->create($input->accountIdentifier(), $input->wikiIdentifier(), $input->creative(), $input->terms());
         $this->advertisementRepository->save($advertisement);
         $output->setAdvertisement($advertisement);
