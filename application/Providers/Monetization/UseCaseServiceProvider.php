@@ -35,6 +35,8 @@ use Source\Monetization\Payment\Application\UseCase\Command\CapturePayment\Captu
 use Source\Monetization\Payment\Application\UseCase\Command\CapturePayment\CapturePaymentInterface;
 use Source\Monetization\Payment\Application\UseCase\Command\RefundPayment\RefundPayment;
 use Source\Monetization\Payment\Application\UseCase\Command\RefundPayment\RefundPaymentInterface;
+use Source\Monetization\Prepaid\Application\UseCase\Command\StartPrepaidTopUp\StartPrepaidTopUp;
+use Source\Monetization\Prepaid\Application\UseCase\Command\StartPrepaidTopUp\StartPrepaidTopUpInterface;
 use Source\Monetization\Principal\Application\UseCase\Command\UpdatePrincipalGroupMembers\UpdatePrincipalGroupMembers;
 use Source\Monetization\Principal\Application\UseCase\Command\UpdatePrincipalGroupMembers\UpdatePrincipalGroupMembersInterface;
 use Source\Monetization\Principal\Application\UseCase\Query\GetCurrentPrincipal\GetCurrentPrincipalInterface;
@@ -50,6 +52,7 @@ class UseCaseServiceProvider extends ServiceProvider
 {
     public function boot(): void
     {
+        $this->app->singleton(StartPrepaidTopUpInterface::class, StartPrepaidTopUp::class);
         $this->app->singleton(GetBankAccountsInterface::class, GetBankAccounts::class);
         $this->app->singleton(PrepareCardRegistrationInterface::class, PrepareCardRegistration::class);
         $this->app->singleton(DeletePaymentMethodInterface::class, DeletePaymentMethod::class);

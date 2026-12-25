@@ -3,6 +3,10 @@
 declare(strict_types=1);
 
 return [
+    'top_up_idempotency_conflict' => '이 멱등 키는 다른 충전 내용에 이미 사용되었습니다.',
+    'approved_account_snapshot_required' => '충전 전에 승인된 계정 정보를 저장해 주세요.',
+    'top_up_amount_out_of_range' => '충전 금액이 허용된 범위를 벗어났습니다.',
+
     'advertisement_deletion_unavailable' => '신청에서 참조하지 않는 미공개 광고만 삭제할 수 있습니다.',
     'advertisement_update_unavailable' => '심사 중인 신청이 없는 미공개 광고만 직접 수정할 수 있습니다.',
     'advertisement_not_found' => '광고를 찾을 수 없습니다.',

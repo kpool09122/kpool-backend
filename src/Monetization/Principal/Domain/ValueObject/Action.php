@@ -6,6 +6,7 @@ namespace Source\Monetization\Principal\Domain\ValueObject;
 
 enum Action: string
 {
+    case PREPAID_TOP_UP_CREATE = 'prepaid_top_up_create';
     case PRINCIPAL_GROUP_READ = 'principal_group_read';
     case PRINCIPAL_GROUP_MANAGE = 'principal_group_manage';
     case CARD_REGISTRATION_PREPARE = 'card_registration_prepare';

@@ -23,6 +23,7 @@ use Application\Http\Client\StripeClient\RetrievePaymentMethod\RetrievePaymentMe
 use Stripe\BankAccount;
 use Stripe\Exception\ApiErrorException;
 use Stripe\Exception\UnexpectedValueException;
+use Stripe\PaymentIntent;
 use Stripe\PaymentMethod;
 use Stripe\SetupIntent;
 use Stripe\StripeClient as BaseStripeClient;
@@ -279,6 +280,29 @@ class StripeClient
         }
 
         return $accounts;
+    }
+
+    /** @throws ApiErrorException */
+    public function createPrepaidTopUpIntent(int $amount, string $customerId, string $paymentMethodId, string $topUpId): PaymentIntent
+    {
+        return $this->client()->paymentIntents->create([
+            'amount' => $amount,
+            'currency' => 'usd',
+            'customer' => $customerId,
+            'payment_method' => $paymentMethodId,
+            'allowed_payment_method_types' => ['card'],
+            'capture_method' => 'automatic',
+            'confirm' => true,
+            'off_session' => false,
+            'use_stripe_sdk' => true,
+            'metadata' => ['prepaid_top_up_id' => $topUpId],
+        ], ['idempotency_key' => 'prepaid-top-up-' . $topUpId]);
+    }
+
+    /** @throws ApiErrorException */
+    public function retrievePrepaidTopUpIntent(string $paymentIntentId): PaymentIntent
+    {
+        return $this->client()->paymentIntents->retrieve($paymentIntentId);
     }
 
     private function client(): BaseStripeClient

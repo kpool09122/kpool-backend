@@ -1033,6 +1033,126 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/RefundPaymentRequestBody'
+  /prepaid-top-ups:
+    post:
+      operationId: PrepaidTopUpOperations_startPrepaidTopUp
+      description: 'Start or resume a card top-up in the effective Account resolved by the server. Requires a reachable active Monetization Principal, fresh prepaid_top_up_create permission (explicit Deny wins) and recent K-Pool session authentication. Internal registered card ID only; Customer and PaymentMethod are resolved and checked server-side. New requests pin the latest approved saved Account snapshot before any Stripe call. Missing approved snapshot returns 409 code approved_account_snapshot_required; save account information first. Same Account/key and inputs reuse the original top-up, snapshot and PaymentIntent; differing amount/card returns 409 code top_up_idempotency_conflict. The request is committed before provider I/O; retry 503 or unknown responses only with the SAME key/inputs. Unknown requests older than 23h fail closed with 503 for operational reconciliation (Stripe may prune its idempotency keys after 24h). 201 creates a request requiring card authentication; 200 resumes that request; 202 waits for payment/server confirmation, including successful provider payments; 402 reports rejection/cancellation without crediting balance. Session step-up (401 code recent_authentication_required) is separate from card authentication. Invalid/unavailable/foreign cards return 409 code invalid_payment_method. Business amount rejection is 422 code top_up_amount_out_of_range; malformed input is also 422. All responses use Cache-Control: no-store. No balance credit, receipt/invoice creation or new payment on retry. Existing order PaymentIntents and SetupIntents are unchanged.'
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          headers:
+            cache-control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TopUpRequiresAction'
+        '201':
+          description: The request has succeeded and a new resource has been created as a result.
+          headers:
+            cache-control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TopUpRequiresAction'
+        '202':
+          description: The request has been accepted for processing, but processing has not yet completed.
+          headers:
+            cache-control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TopUpPending'
+        '401':
+          description: Access is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '402':
+          description: Client error
+          headers:
+            cache-control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TopUpRejected'
+        '403':
+          description: Access is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '409':
+          description: The request conflicts with the current state of the server.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '419':
+          description: Client error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '422':
+          description: Client error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '429':
+          description: Client error
+          headers:
+            Retry-After:
+              required: true
+              schema:
+                type: integer
+                format: int32
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+        '503':
+          description: Service unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KPool.Common.ProblemDetails'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartPrepaidTopUpRequest'
+      security:
+        - SessionCookieAuth: []
   /principal-groups:
     get:
       operationId: PrincipalManagementOperations_listPrincipalGroups
@@ -1932,6 +2052,27 @@ components:
           nullable: true
           description: Reason for the latest refund.
       description: Payment snapshot returned by authorize/capture/refund commands.
+    PrepaidTopUpSummary:
+      type: object
+      required:
+        - topUpIdentifier
+        - paymentIntentIdentifier
+        - accountSnapshotIdentifier
+        - amount
+        - currency
+      properties:
+        topUpIdentifier:
+          $ref: '#/components/schemas/KPool.Common.Uuid'
+        paymentIntentIdentifier:
+          type: string
+        accountSnapshotIdentifier:
+          $ref: '#/components/schemas/KPool.Common.Uuid'
+        amount:
+          $ref: '#/components/schemas/TopUpCents'
+        currency:
+          type: string
+          enum:
+            - USD
     PrepareCardRegistrationConflictProblem:
       type: object
       required:
@@ -2074,6 +2215,7 @@ components:
           items:
             type: string
             enum:
+              - prepaid_top_up_create
               - principal_group_read
               - principal_group_manage
               - payment_method_register
@@ -2086,6 +2228,7 @@ components:
           items:
             type: string
             enum:
+              - prepaid_top_up
               - principal_group
               - payment_method
               - bank_account
@@ -2334,6 +2477,65 @@ components:
         - paid
         - failed
       description: Settlement batch status.
+    StartPrepaidTopUpRequest:
+      type: object
+      required:
+        - paymentMethodIdentifier
+        - amount
+        - idempotencyKey
+      properties:
+        paymentMethodIdentifier:
+          $ref: '#/components/schemas/KPool.Common.Uuid'
+        amount:
+          $ref: '#/components/schemas/TopUpCents'
+        idempotencyKey:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{1,128}$
+    TopUpCents:
+      type: integer
+      format: int64
+      minimum: 1
+      maximum: 99999999
+      description: USD cents. Business limits are deployment-configured; no guessed limits are applied. Invalid or absent limit configuration disables new top-ups with 503.
+    TopUpPending:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          enum:
+            - pending
+          description: Payment processing or provider success awaiting authoritative server confirmation and ledger publication (#1017). This does not assert a credited balance.
+      allOf:
+        - $ref: '#/components/schemas/PrepaidTopUpSummary'
+    TopUpRejected:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          enum:
+            - rejected
+      allOf:
+        - $ref: '#/components/schemas/PrepaidTopUpSummary'
+    TopUpRequiresAction:
+      type: object
+      required:
+        - status
+        - clientSecret
+      properties:
+        status:
+          type: string
+          enum:
+            - requires_action
+        clientSecret:
+          type: string
+          minLength: 1
+          description: Only returned to a freshly authorized charge caller requiring card authentication. Do not put in URLs, logs or persistent browser storage.
+      allOf:
+        - $ref: '#/components/schemas/PrepaidTopUpSummary'
     TransferStatus:
       type: string
       enum:

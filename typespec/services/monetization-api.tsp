@@ -24,8 +24,8 @@ model PrincipalConditionClause {
 
 model PrincipalPolicyStatement {
   effect: "allow" | "deny";
-  actions: ("principal_group_read" | "principal_group_manage" | "payment_method_register" | "card_registration_prepare" | "payment_method_read" | "payment_method_delete" | "bank_account_manage")[];
-  resourceTypes: ("principal_group" | "payment_method" | "bank_account")[];
+  actions: ("prepaid_top_up_create" | "principal_group_read" | "principal_group_manage" | "payment_method_register" | "card_registration_prepare" | "payment_method_read" | "payment_method_delete" | "bank_account_manage")[];
+  resourceTypes: ("prepaid_top_up" | "principal_group" | "payment_method" | "bank_account")[];
   condition: { clauses: PrincipalConditionClause[] } | null;
 }
 
@@ -677,4 +677,45 @@ interface BankAccountLinkOperations {
   @useAuth(SessionCookieAuth)
   @doc("Issue a fresh single-use Express Dashboard Login Link for the connected Account bound to the session's effective Monetization Account. Same fresh authorization and session-bound recent authentication as onboarding, including reissuance after expiry/use. No target ID, redirect URL, or bank data is accepted. Returns 403 for denied access, 401 recent_authentication_required before Stripe for invalid step-up, and 409 if no connected Account exists. Navigate to payout bank settings inside Stripe; available change/delete operations depend on Stripe's Japanese Account conditions. Link is not stored or logged.")
   createBankAccountManagementLink(): BankAccountManagementLinkResponse | UnauthorizedProblemResponse | ForbiddenProblemResponse | ConflictProblemResponse | CsrfTokenMismatchProblemResponse | TooManyRequestsProblemResponse | ServiceUnavailableProblemResponse | InternalServerErrorProblemResponse;
+}
+@doc("USD cents. Business limits are deployment-configured; no guessed limits are applied. Invalid or absent limit configuration disables new top-ups with 503.")
+@minValue(1)
+@maxValue(99999999)
+scalar TopUpCents extends int64;
+
+model StartPrepaidTopUpRequest {
+  paymentMethodIdentifier: Uuid;
+  amount: TopUpCents;
+  @pattern("^[A-Za-z0-9_-]{1,128}$")
+  idempotencyKey: string;
+}
+
+model PrepaidTopUpSummary {
+  topUpIdentifier: Uuid;
+  paymentIntentIdentifier: string;
+  accountSnapshotIdentifier: Uuid;
+  amount: TopUpCents;
+  currency: "USD";
+}
+model TopUpRequiresAction extends PrepaidTopUpSummary {
+  status: "requires_action";
+  @doc("Only returned to a freshly authorized charge caller requiring card authentication. Do not put in URLs, logs or persistent browser storage.")
+  @minLength(1) clientSecret: string;
+}
+model TopUpPending extends PrepaidTopUpSummary {
+  @doc("Payment processing or provider success awaiting authoritative server confirmation and ledger publication (#1017). This does not assert a credited balance.")
+  status: "pending";
+}
+model TopUpRejected extends PrepaidTopUpSummary { status: "rejected"; }
+model TopUpCreatedResponse { @header cacheControl: "no-store"; @statusCode statusCode: 201; @body body: TopUpRequiresAction; }
+model TopUpResumedResponse { @header cacheControl: "no-store"; @statusCode statusCode: 200; @body body: TopUpRequiresAction; }
+model TopUpPendingResponse { @header cacheControl: "no-store"; @statusCode statusCode: 202; @body body: TopUpPending; }
+model TopUpRejectedResponse { @header cacheControl: "no-store"; @statusCode statusCode: 402; @body body: TopUpRejected; }
+
+interface PrepaidTopUpOperations {
+  @route("/prepaid-top-ups")
+  @useAuth(SessionCookieAuth)
+  @post
+  @doc("Start or resume a card top-up in the effective Account resolved by the server. Requires a reachable active Monetization Principal, fresh prepaid_top_up_create permission (explicit Deny wins) and recent K-Pool session authentication. Internal registered card ID only; Customer and PaymentMethod are resolved and checked server-side. New requests pin the latest approved saved Account snapshot before any Stripe call. Missing approved snapshot returns 409 code approved_account_snapshot_required; save account information first. Same Account/key and inputs reuse the original top-up, snapshot and PaymentIntent; differing amount/card returns 409 code top_up_idempotency_conflict. The request is committed before provider I/O; retry 503 or unknown responses only with the SAME key/inputs. Unknown requests older than 23h fail closed with 503 for operational reconciliation (Stripe may prune its idempotency keys after 24h). 201 creates a request requiring card authentication; 200 resumes that request; 202 waits for payment/server confirmation, including successful provider payments; 402 reports rejection/cancellation without crediting balance. Session step-up (401 code recent_authentication_required) is separate from card authentication. Invalid/unavailable/foreign cards return 409 code invalid_payment_method. Business amount rejection is 422 code top_up_amount_out_of_range; malformed input is also 422. All responses use Cache-Control: no-store. No balance credit, receipt/invoice creation or new payment on retry. Existing order PaymentIntents and SetupIntents are unchanged.")
+  startPrepaidTopUp(@body body: StartPrepaidTopUpRequest): TopUpCreatedResponse | TopUpResumedResponse | TopUpPendingResponse | TopUpRejectedResponse | UnauthorizedProblemResponse | ForbiddenProblemResponse | ConflictProblemResponse | UnprocessableEntityProblemResponse | CsrfTokenMismatchProblemResponse | TooManyRequestsProblemResponse | InternalServerErrorProblemResponse | ServiceUnavailableProblemResponse;
 }

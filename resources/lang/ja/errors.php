@@ -3,6 +3,10 @@
 declare(strict_types=1);
 
 return [
+    'top_up_idempotency_conflict' => 'この冪等キーは異なるチャージ内容で使用済みです。',
+    'approved_account_snapshot_required' => 'チャージ前に承認済みアカウント情報を保存してください。',
+    'top_up_amount_out_of_range' => 'チャージ金額が許可された範囲外です。',
+
     'advertisement_deletion_unavailable' => '申請から参照されていない未公開広告のみ削除できます。',
     'advertisement_update_unavailable' => '審査中の申請がない未公開広告のみ直接更新できます。',
     'advertisement_not_found' => '指定された広告が見つかりません。',

@@ -3,6 +3,10 @@
 declare(strict_types=1);
 
 return [
+    'top_up_idempotency_conflict' => 'This idempotency key was already used with different top-up inputs.',
+    'approved_account_snapshot_required' => 'Save approved account information before starting a top-up.',
+    'top_up_amount_out_of_range' => 'The top-up amount is outside the allowed range.',
+
     'advertisement_deletion_unavailable' => 'Only unpublished advertisements without request references can be deleted.',
     'advertisement_update_unavailable' => 'Only unpublished advertisements without a pending review can be updated directly.',
     'advertisement_not_found' => 'The advertisement was not found.',
