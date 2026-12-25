@@ -50,11 +50,15 @@ class MonetizationAuthorizationSeeder extends Seeder
             ], null));
             $cardPolicies[] = $policyIdentifier;
         }
+        $topUp = new PolicyIdentifier('10140000-0000-7000-8000-000000000001');
+        $this->policyRepository->save(new Policy($topUp, 'PREPAID_TOP_UP_CREATE', [
+            new Statement(Effect::ALLOW, [Action::PREPAID_TOP_UP_CREATE], [ResourceType::PREPAID_TOP_UP]),
+        ], null));
         $bankAccount = new PolicyIdentifier('09670000-0000-7000-8000-000000000001');
         $this->policyRepository->save(new Policy($bankAccount, 'BANK_ACCOUNT_MANAGE', [
             new Statement(Effect::ALLOW, [Action::BANK_ACCOUNT_MANAGE], [ResourceType::BANK_ACCOUNT]),
         ], null));
-        $this->roleRepository->save(new Role(new RoleIdentifier('09290000-0000-7000-8000-000000000003'), Role::OWNER, [$read, $manage, ...$cardPolicies, $bankAccount], null));
+        $this->roleRepository->save(new Role(new RoleIdentifier('09290000-0000-7000-8000-000000000003'), Role::OWNER, [$read, $manage, ...$cardPolicies, $bankAccount, $topUp], null));
         $this->roleRepository->save(new Role(new RoleIdentifier('09290000-0000-7000-8000-000000000004'), Role::GENERAL, [$read], null));
     }
 }

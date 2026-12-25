@@ -11,6 +11,7 @@ use Application\Http\Action\Monetization\Account\Query\GetBankAccounts\GetBankAc
 use Application\Http\Action\Monetization\Account\Query\GetPaymentMethod\GetPaymentMethodAction;
 use Application\Http\Action\Monetization\Account\Query\ListPaymentMethods\ListPaymentMethodsAction;
 use Application\Http\Action\Monetization\Command\ActivateMonetization\ActivateMonetizationAction;
+use Application\Http\Action\Monetization\Prepaid\Command\StartPrepaidTopUp\StartPrepaidTopUpAction;
 use Application\Http\Action\Monetization\Principal\Command\UpdatePrincipalGroupMembers\UpdatePrincipalGroupMembersAction;
 use Application\Http\Action\Monetization\Principal\Query\GetCurrentPrincipal\GetCurrentPrincipalAction;
 use Application\Http\Action\Monetization\Principal\Query\ListMembers\ListMembersAction;
@@ -38,6 +39,7 @@ Route::middleware(['auth.api', 'account.active', 'principal.active', 'resolve.ac
     Route::patch('/principal-groups/members', UpdatePrincipalGroupMembersAction::class);
     Route::post('/payment-methods/setup-intents', PrepareCardRegistrationAction::class);
     Route::post('/payment-methods', RegisterPaymentMethodAction::class);
+    Route::post('/prepaid-top-ups', StartPrepaidTopUpAction::class);
     Route::delete('/payment-methods/{paymentMethodIdentifier}', DeletePaymentMethodAction::class);
 });
 

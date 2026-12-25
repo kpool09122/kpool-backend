@@ -43,6 +43,11 @@ use Source\Monetization\Payment\Domain\Service\PaymentGatewayInterface;
 use Source\Monetization\Payment\Infrastructure\Factory\PaymentFactory;
 use Source\Monetization\Payment\Infrastructure\Repository\PaymentRepository;
 use Source\Monetization\Payment\Infrastructure\Service\PaymentGateway;
+use Source\Monetization\Prepaid\Application\Service\PrepaidTopUpGatewayInterface;
+use Source\Monetization\Prepaid\Application\Service\TopUpAmountLimits;
+use Source\Monetization\Prepaid\Domain\Repository\PrepaidTopUpRepositoryInterface;
+use Source\Monetization\Prepaid\Infrastructure\Repository\PrepaidTopUpRepository;
+use Source\Monetization\Prepaid\Infrastructure\Service\PrepaidTopUpGateway;
 use Source\Monetization\Principal\Application\Service\AccountMembershipServiceInterface;
 use Source\Monetization\Principal\Application\Service\MonetizationContextServiceInterface;
 use Source\Monetization\Principal\Application\Service\ReachablePrincipalGroupManagerInterface;
@@ -92,6 +97,14 @@ class DomainServiceProvider extends ServiceProvider
 {
     public function boot(): void
     {
+        $this->app->singleton(PrepaidTopUpRepositoryInterface::class, PrepaidTopUpRepository::class);
+        $this->app->singleton(PrepaidTopUpGatewayInterface::class, PrepaidTopUpGateway::class);
+        $this->app->singleton(TopUpAmountLimits::class, static function (): TopUpAmountLimits {
+            $minimum = filter_var(config('prepaid.minimum_top_up_cents'), FILTER_VALIDATE_INT);
+            $maximum = filter_var(config('prepaid.maximum_top_up_cents'), FILTER_VALIDATE_INT);
+
+            return new TopUpAmountLimits($minimum === false ? null : $minimum, $maximum === false ? null : $maximum);
+        });
         $this->app->singleton(CardGatewayInterface::class, CardGateway::class);
         $this->app->singleton(PaymentMethodArchiveFactoryInterface::class, PaymentMethodArchiveFactory::class);
         $this->app->singleton(PaymentMethodArchiveRepositoryInterface::class, PaymentMethodArchiveRepository::class);

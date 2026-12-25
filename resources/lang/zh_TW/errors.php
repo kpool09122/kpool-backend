@@ -3,6 +3,10 @@
 declare(strict_types=1);
 
 return [
+    'top_up_idempotency_conflict' => '此冪等鍵已用於不同的儲值內容。',
+    'approved_account_snapshot_required' => '儲值前請儲存已核准的帳戶資訊。',
+    'top_up_amount_out_of_range' => '儲值金額超出允許範圍。',
+
     'advertisement_deletion_unavailable' => '只能刪除未被申請引用的未發布廣告。',
     'advertisement_update_unavailable' => '只有沒有待審核申請的未發布廣告才能直接更新。',
     'advertisement_not_found' => '找不到指定的廣告。',

@@ -3,6 +3,10 @@
 declare(strict_types=1);
 
 return [
+    'top_up_idempotency_conflict' => 'Esta clave de idempotencia ya se utilizó con otros datos de recarga.',
+    'approved_account_snapshot_required' => 'Guarde la información aprobada de la cuenta antes de iniciar una recarga.',
+    'top_up_amount_out_of_range' => 'El importe de la recarga está fuera del rango permitido.',
+
     'advertisement_deletion_unavailable' => 'Solo se pueden eliminar los anuncios no publicados sin solicitudes asociadas.',
     'advertisement_update_unavailable' => 'Solo se pueden actualizar directamente los anuncios no publicados sin una revisión pendiente.',
     'advertisement_not_found' => 'No se encontró el anuncio.',
